@@ -66,9 +66,10 @@ so expect bugs.
   your keys can run.
 - **Remote ComfyUI:** run labelled ComfyUI workflows on your own RunPod pod,
   chained with the other blocks, with live progress.
-- **Cost before you run:** an estimate on each Kie or PiAPI generation block, the
+- **Cost before you run:** an estimate on each generation block, the
   provider's actual charge afterwards, and your balance per provider. OpenRouter
-  has no estimate yet; its charge is shown after the run.
+  estimates use OpenRouter's public price list, read once a day without your
+  key; models it bills per token (such as Seedance) show the charge after the run.
 - **Characters:** saved faces, audio and reference files, reused across flows.
 - **MCP server:** an AI agent can generate through the same app, with a cost
   cap.

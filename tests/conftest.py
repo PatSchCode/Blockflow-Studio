@@ -51,6 +51,20 @@ def _no_price_ledger_network(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _no_openrouter_price_network(monkeypatch):
+    from backend.byok import prices_openrouter
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("tests must not download OpenRouter's price list; install a fake transport")
+
+    monkeypatch.setattr(prices_openrouter, "transport", refuse)
+    monkeypatch.setattr(prices_openrouter, "AUTO_REFRESH", False)
+    prices_openrouter.reset_state()
+    yield
+    prices_openrouter.reset_state()
+
+
+@pytest.fixture(autouse=True)
 def _isolated_output_folder(request, tmp_path_factory, monkeypatch):
     """Every test writes generated files to its own temp output folder, never
     the user's. Tests that exercise switching replace or reload this state."""

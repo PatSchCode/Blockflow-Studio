@@ -478,8 +478,13 @@ app deliberately does not offer in `UNSUPPORTED_FEATURES`.
 gets an estimate only after that repository maps its price rows (or records a
 `not_priceable` note); then run `uv run python scripts/sync_price_ledger.py`
 here (`--check` exits 1 when the bundled copy is behind). A new billing scheme
-needs `pricing.py` changes and tests in `tests/test_byok_pricing.py`. The
-provider's charge after a run (`job.cost`) is authoritative; estimates are
+needs `pricing.py` changes and tests in `tests/test_byok_pricing.py`.
+OpenRouter is the exception: its prices are read live from its public model
+lists (`GET /api/v1/videos/models`, `GET /api/v1/images/models/{id}/endpoints`,
+no key) at most once a day by `backend/byok/prices_openrouter.py`, which keeps
+only what can be added up before a run (per second per resolution, per image)
+and notes why the rest has no estimate (`tests/test_byok_prices_openrouter.py`).
+The provider's charge after a run (`job.cost`) is authoritative; estimates are
 estimates.
 
 ## Code patterns
