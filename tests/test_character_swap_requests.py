@@ -57,6 +57,15 @@ CASES = [
 ]
 IDS = [f"{c[0]}-{c[1]}" for c in CASES]
 
+# OpenRouter takes every reference in one input_references list at the top level of the body.
+OPENROUTER_VIDEOS = "https://openrouter.ai/api/v1/videos"
+OPENROUTER_CASES = [
+    ("openrouter", "wan-3.0", "alibaba/wan-3.0"),
+    ("openrouter", "wan-3.0-prime", "alibaba/wan-3.0-prime"),
+    ("openrouter", "seedance-2.5", "bytedance/seedance-2.5"),
+    ("openrouter", "seedance-2", "bytedance/seedance-2.0"),
+]
+
 
 class FakeTransport:
     def __init__(self, response):
@@ -70,6 +79,8 @@ class FakeTransport:
 
 SUBMITTED = {
     "kie": {"code": 200, "msg": "success", "data": {"taskId": "swap-task"}},
+    "openrouter": {"id": "swap-task", "polling_url": "https://openrouter.ai/api/v1/videos/swap-task",
+                   "status": "pending"},
     "piapi": {"code": 200, "message": "success", "data": {
         "task_id": "swap-task", "status": "Pending", "output": {},
         "error": {"code": 0, "message": "", "raw_message": ""}}},
@@ -119,7 +130,7 @@ def test_every_case_is_a_provider_the_ledger_offers_and_none_is_left_out():
                 offered.add((offering.provider, model_id))
                 kinds = {limit.kind for limit in spec.media}
                 assert {"video", "image"} <= kinds, (offering.provider, model_id)
-    assert {(c[0], c[1]) for c in CASES} == offered
+    assert {(c[0], c[1]) for c in CASES} | {(c[0], c[1]) for c in OPENROUTER_CASES} == offered
     # Wan 3.0 and Wan 3.0 Prime are on Kie only, and PiAPI does not run Kling 4.0 in this mode.
     assert ("piapi", "wan-3.0") not in offered
     assert ("piapi", "wan-3.0-prime") not in offered
@@ -168,3 +179,25 @@ def test_the_ledger_alone_does_not_require_both_kinds(missing):
     refs = [r for r in references() if r.kind != missing]
     issues = validate_request("kie", "wan-3.0", MODE, {"prompt": PLAIN}, refs)
     assert [i for i in issues if i.severity == "error"] == []
+
+
+@pytest.mark.parametrize("provider,model,openrouter_id", OPENROUTER_CASES, ids=[c[1] for c in OPENROUTER_CASES])
+def test_openrouter_request_carries_the_prompt_the_video_and_the_image(provider, model, openrouter_id):
+    assert prompt_for(provider, model) == PLAIN
+    assert [i for i in validate_request(provider, model, MODE, {"prompt": PLAIN}, references())
+            if i.severity == "error"] == []
+    transport = FakeTransport(SUBMITTED[provider])
+    adapter = get_adapter(provider, transport=transport, retry=FAST)
+    request = adapter.build_request(model, MODE, {"prompt": prompt_for(provider, model)}, references())
+
+    assert adapter.submit(request, KEY).remote_job_id == "swap-task"
+    [call] = transport.calls
+    assert (call["method"], call["url"]) == ("POST", OPENROUTER_VIDEOS)
+    sent = json.loads(call["body"])
+    assert sent["model"] == openrouter_id and sent["prompt"] == PLAIN
+    assert sent["input_references"] == [{"type": "video_url", "video_url": {"url": VIDEO}},
+                                        {"type": "image_url", "image_url": {"url": IMAGE}}]
+    assert "frame_images" not in sent
+    assert call["headers"]["Authorization"] == f"Bearer {KEY}"
+    body = call["body"].decode() if isinstance(call["body"], bytes) else call["body"]
+    assert KEY not in body

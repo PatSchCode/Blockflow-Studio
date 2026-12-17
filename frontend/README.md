@@ -21,7 +21,7 @@ Then open [http://localhost:47300](http://localhost:47300).
 This starts both the FastAPI backend (port 47301) and the Next.js frontend
 (port 47300). Override with the `BACKEND_PORT`/`FRONTEND_PORT` env vars.
 
-Provider API keys (Kie and PiAPI) are entered in **Settings → API keys** or in the
+Provider API keys (Kie, PiAPI and OpenRouter) are entered in **Settings → API keys** or in the
 first-start Welcome dialog; they are stored by the backend, never in the browser.
 See the [main README](../README.md).
 
@@ -41,7 +41,7 @@ See the [main README](../README.md).
 
 | Block | What it does |
 |-------|-------------|
-| **Text to Video / Image to Video / Omni Reference to Video / Text to Image / Image to Image** | Generate with Kie or PiAPI; the provider and model selectors come from the capability ledger |
+| **Text to Video / Image to Video / Omni Reference to Video / Text to Image / Image to Image** | Generate with Kie, PiAPI or OpenRouter (video only); the provider and model selectors come from the capability ledger |
 | **Upload Image** | Upload local images; outputs a local path and, if enabled, a temporary public URL |
 | **Video Loader** | Upload a local video or paste a URL |
 | **Prompt From Txt** | Read prompts from a text file |

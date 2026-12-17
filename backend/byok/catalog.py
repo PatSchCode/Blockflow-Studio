@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from dataclasses import replace
 
+from backend.byok import catalog_openrouter
 from backend.byok.spec import (
     MB,
     ChoiceSpec,
@@ -643,6 +644,9 @@ def _with_mentions(spec: ModeSpec, provider: str, model_id: str) -> ModeSpec:
     return replace(spec, mentions=mentions, variants=variants)
 
 
+# OpenRouter offerings live in catalog_openrouter.py (one line here keeps upstream merges simple).
+CATALOG = catalog_openrouter.with_openrouter(CATALOG)
+
 CATALOG = tuple(
     replace(model, offerings=tuple(
         replace(offering, modes=tuple(_with_mentions(spec, offering.provider, model.id) for spec in offering.modes))
@@ -807,3 +811,6 @@ UNVERIFIED: tuple[Unverified, ...] = (
                "No HTTP or body error-code table is documented except error.code 10003 (unknown fields) and "
                "the upload 403 (plan). Errors are classified by HTTP status and message keywords."),
 )
+
+UNSUPPORTED_FEATURES += catalog_openrouter.UNSUPPORTED_FEATURES
+UNVERIFIED += catalog_openrouter.UNVERIFIED

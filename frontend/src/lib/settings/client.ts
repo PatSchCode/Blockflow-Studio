@@ -13,9 +13,9 @@
 import { mutate } from 'swr'
 import { ASSET_STORAGE_MODES, type AssetStorageMode } from '@/lib/status'
 
-// kie_api_key and piapi_api_key drive generation. openrouter_api_key is
-// optional and only used by the Prompt Writer block, like custom_llm_api_key
-// (the custom server's key; changing that server's address deletes it).
+// kie_api_key, piapi_api_key and openrouter_api_key drive generation; the
+// OpenRouter key also runs the Prompt Writer block. custom_llm_api_key is the
+// Prompt Writer's custom server key (changing that server's address deletes it).
 export const CREDENTIAL_NAMES = ['kie_api_key', 'piapi_api_key', 'openrouter_api_key', 'custom_llm_api_key'] as const
 export type CredentialName = typeof CREDENTIAL_NAMES[number]
 
@@ -26,7 +26,7 @@ export type CredentialStatus = {
   updated_at: string | null
 }
 
-export type KeyProvider = 'kie' | 'piapi'
+export type KeyProvider = 'kie' | 'piapi' | 'openrouter'
 
 export type KeyCheckResult = {
   /** false when the check itself could not run (provider unreachable, etc.). */

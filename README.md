@@ -45,9 +45,10 @@ BlockFlow Studio is a local app for chaining blocks that load references,
 generate images and videos, and show the results. On the **Generate** page you
 build a left-to-right pipeline, for example Image Loader, then Image to Image,
 then Image Viewer, and press **Run Pipeline**. Requests go to
-[Kie](https://kie.ai/?ref=071ed206b70bc522e7626d3b4d1ad069) and
-[PiAPI](https://piapi.ai/?ref=dbc2855b-3394-4052-8b8a-6dcc471bfced) with your
-own keys, so you pay the providers directly. Generated files are saved on your
+[Kie](https://kie.ai/?ref=071ed206b70bc522e7626d3b4d1ad069),
+[PiAPI](https://piapi.ai/?ref=dbc2855b-3394-4052-8b8a-6dcc471bfced) and
+[OpenRouter](https://openrouter.ai) (video models) with your own keys, so you pay
+the providers directly. The OpenRouter key also runs the Prompt Writer. Generated files are saved on your
 computer and listed on the **Artifacts** page.
 
 It can also run ComfyUI workflows on your own RunPod pod: see
@@ -66,7 +67,8 @@ so expect bugs.
 - **Remote ComfyUI:** run labelled ComfyUI workflows on your own RunPod pod,
   chained with the other blocks, with live progress.
 - **Cost before you run:** an estimate on each Kie or PiAPI generation block, the
-  provider's actual charge afterwards, and your balance per provider.
+  provider's actual charge afterwards, and your balance per provider. OpenRouter
+  has no estimate yet; its charge is shown after the run.
 - **Characters:** saved faces, audio and reference files, reused across flows.
 - **MCP server:** an AI agent can generate through the same app, with a cost
   cap.

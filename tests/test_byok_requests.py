@@ -362,10 +362,127 @@ def test_piapi_request(model, mode, params, refs, body):
     assert "x-api-key" not in {k.lower() for k in req.header_dict}
 
 
+OPENROUTER_VIDEOS = "https://openrouter.ai/api/v1/videos"
+
+
+def _or_img(url):
+    return {"type": "image_url", "image_url": {"url": url}}
+
+
+def _or_frame(url, frame_type):
+    return {**_or_img(url), "frame_type": frame_type}
+
+
+OR_SD = {"duration": 5, "resolution": "720p", "generate_audio": True}
+OR_WAN = {"duration": 5, "resolution": "1080p", "generate_audio": True}
+
+# OpenRouter: one POST /api/v1/videos body for every video model; capabilities from
+# GET /api/v1/videos/models (read 2026-12-17). Frames go in frame_images, references in
+# input_references; the aspect ratio is left to the first frame unless the user sets one.
+OPENROUTER_CASES = [
+    # --- Seedance 2 family -------------------------------------------------
+    ("seedance-2", "text_to_video", {"prompt": PROMPT}, [],
+     {"model": "bytedance/seedance-2.0", "prompt": PROMPT, **OR_SD, "aspect_ratio": "16:9"}),
+    ("seedance-2", "text_to_video",
+     {"prompt": PROMPT, "duration": 15, "resolution": "4K", "aspect_ratio": "9:21",
+      "settings": {"generate_audio": False, "seed": 42}}, [],
+     {"model": "bytedance/seedance-2.0", "prompt": PROMPT, "duration": 15, "resolution": "4K",
+      "aspect_ratio": "9:21", "generate_audio": False, "seed": 42}),
+    ("seedance-2", "image_to_video", {"prompt": PROMPT}, [first(), last()],
+     {"model": "bytedance/seedance-2.0", "prompt": PROMPT, **OR_SD,
+      "frame_images": [_or_frame(I1, "first_frame"), _or_frame(I2, "last_frame")]}),
+    ("seedance-2", "omni_reference_to_video", {"prompt": PROMPT},
+     [ref("image", I1), ref("video", V1), ref("audio", A1)],
+     {"model": "bytedance/seedance-2.0", "prompt": PROMPT, **OR_SD, "aspect_ratio": "16:9",
+      "input_references": [_or_img(I1), {"type": "video_url", "video_url": {"url": V1}},
+                           {"type": "audio_url", "audio_url": {"url": A1}}]}),
+    ("seedance-2-fast", "text_to_video", {"prompt": PROMPT, "resolution": "480p"}, [],
+     {"model": "bytedance/seedance-2.0-fast", "prompt": PROMPT, **OR_SD, "resolution": "480p",
+      "aspect_ratio": "16:9"}),
+    ("seedance-2-fast", "image_to_video", {"prompt": PROMPT, "aspect_ratio": "9:16"}, [first()],
+     {"model": "bytedance/seedance-2.0-fast", "prompt": PROMPT, **OR_SD, "aspect_ratio": "9:16",
+      "frame_images": [_or_frame(I1, "first_frame")]}),
+    ("seedance-2-fast", "omni_reference_to_video", {"prompt": PROMPT}, [ref("image", I1), ref("image", I2)],
+     {"model": "bytedance/seedance-2.0-fast", "prompt": PROMPT, **OR_SD, "aspect_ratio": "16:9",
+      "input_references": [_or_img(I1), _or_img(I2)]}),
+    ("seedance-2-mini", "text_to_video", {"prompt": PROMPT}, [],
+     {"model": "bytedance/seedance-2.0-mini", "prompt": PROMPT, **OR_SD, "aspect_ratio": "16:9"}),
+    ("seedance-2-mini", "image_to_video", {"prompt": PROMPT}, [first()],
+     {"model": "bytedance/seedance-2.0-mini", "prompt": PROMPT, **OR_SD,
+      "frame_images": [_or_frame(I1, "first_frame")]}),
+    ("seedance-2-mini", "omni_reference_to_video", {"prompt": PROMPT}, [ref("video", V1)],
+     {"model": "bytedance/seedance-2.0-mini", "prompt": PROMPT, **OR_SD, "aspect_ratio": "16:9",
+      "input_references": [{"type": "video_url", "video_url": {"url": V1}}]}),
+    ("seedance-2.5", "text_to_video", {"prompt": PROMPT, "duration": -1, "resolution": "1080p"}, [],
+     {"model": "bytedance/seedance-2.5", "prompt": PROMPT, **OR_SD, "duration": -1, "resolution": "1080p",
+      "aspect_ratio": "16:9"}),
+    ("seedance-2.5", "image_to_video", {"prompt": PROMPT, "duration": 30}, [first(), last()],
+     {"model": "bytedance/seedance-2.5", "prompt": PROMPT, **OR_SD, "duration": 30,
+      "frame_images": [_or_frame(I1, "first_frame"), _or_frame(I2, "last_frame")]}),
+    ("seedance-2.5", "omni_reference_to_video", {"prompt": PROMPT}, [ref("image", I1), ref("audio", A1)],
+     {"model": "bytedance/seedance-2.5", "prompt": PROMPT, **OR_SD, "aspect_ratio": "16:9",
+      "input_references": [_or_img(I1), {"type": "audio_url", "audio_url": {"url": A1}}]}),
+    # --- Wan 3.0 -------------------------------------------------------------
+    ("wan-3.0", "text_to_video", {"prompt": PROMPT, "duration": 2, "settings": {"seed": 7}}, [],
+     {"model": "alibaba/wan-3.0", "prompt": PROMPT, **OR_WAN, "duration": 2, "aspect_ratio": "16:9",
+      "seed": 7}),
+    ("wan-3.0", "image_to_video", {"prompt": PROMPT, "resolution": "480p"}, [first(), last()],
+     {"model": "alibaba/wan-3.0", "prompt": PROMPT, **OR_WAN, "resolution": "480p",
+      "frame_images": [_or_frame(I1, "first_frame"), _or_frame(I2, "last_frame")]}),
+    ("wan-3.0", "omni_reference_to_video", {"prompt": PROMPT}, [ref("audio", A1)],
+     {"model": "alibaba/wan-3.0", "prompt": PROMPT, **OR_WAN, "aspect_ratio": "16:9",
+      "input_references": [{"type": "audio_url", "audio_url": {"url": A1}}]}),
+    ("wan-3.0-prime", "text_to_video", {"prompt": PROMPT, "duration": 30, "aspect_ratio": "21:9"}, [],
+     {"model": "alibaba/wan-3.0-prime", "prompt": PROMPT, **OR_WAN, "duration": 30, "aspect_ratio": "21:9"}),
+    ("wan-3.0-prime", "image_to_video", {"prompt": PROMPT}, [first()],
+     {"model": "alibaba/wan-3.0-prime", "prompt": PROMPT, **OR_WAN,
+      "frame_images": [_or_frame(I1, "first_frame")]}),
+    ("wan-3.0-prime", "omni_reference_to_video", {"prompt": PROMPT, "settings": {"generate_audio": False}},
+     [ref("image", I1)],
+     {"model": "alibaba/wan-3.0-prime", "prompt": PROMPT, **OR_WAN, "generate_audio": False,
+      "aspect_ratio": "16:9", "input_references": [_or_img(I1)]}),
+    # --- HappyWan: task "generate" keeps reference videos as references ----------
+    ("happywan", "text_to_video", {"prompt": PROMPT, "duration": 45}, [],
+     {"model": "alibaba/happywan", "prompt": PROMPT, **OR_WAN, "duration": 45, "aspect_ratio": "16:9"}),
+    ("happywan", "image_to_video", {"prompt": PROMPT}, [first()],
+     {"model": "alibaba/happywan", "prompt": PROMPT, **OR_WAN, "frame_images": [_or_frame(I1, "first_frame")]}),
+    ("happywan", "omni_reference_to_video", {"prompt": PROMPT}, [ref("video", V1), ref("image", I1)],
+     {"model": "alibaba/happywan", "prompt": PROMPT, **OR_WAN, "aspect_ratio": "16:9", "task": "generate",
+      "input_references": [{"type": "video_url", "video_url": {"url": V1}}, _or_img(I1)]}),
+    ("happywan-prime", "text_to_video", {"prompt": PROMPT, "resolution": "4K"}, [],
+     {"model": "alibaba/happywan-prime", "prompt": PROMPT, **OR_WAN, "resolution": "4K", "aspect_ratio": "16:9"}),
+    ("happywan-prime", "image_to_video", {"prompt": PROMPT}, [first(), last()],
+     {"model": "alibaba/happywan-prime", "prompt": PROMPT, **OR_WAN,
+      "frame_images": [_or_frame(I1, "first_frame"), _or_frame(I2, "last_frame")]}),
+    ("happywan-prime", "omni_reference_to_video", {"prompt": PROMPT}, [ref("image", I1)],
+     {"model": "alibaba/happywan-prime", "prompt": PROMPT, **OR_WAN, "aspect_ratio": "16:9", "task": "generate",
+      "input_references": [_or_img(I1)]}),
+]
+
+
+@pytest.mark.parametrize("model,mode,params,refs,body", OPENROUTER_CASES,
+                         ids=[f"{c[0]}-{c[1]}-{i}" for i, c in enumerate(OPENROUTER_CASES)])
+def test_openrouter_request(model, mode, params, refs, body):
+    req = build("openrouter", model, mode, params, refs)
+    assert (req.method, req.url) == ("POST", OPENROUTER_VIDEOS)
+    assert req.body == body
+    assert req.output_kind == "video"
+    assert req.header_dict["Content-Type"] == "application/json"
+    assert "Authorization" not in req.header_dict
+
+
+def test_openrouter_never_sends_routing_or_data_policy_fields():
+    """No provider routing, ZDR or user field: OpenRouter picks the endpoint and the app sends no user data."""
+    for model, mode, params, refs, _ in OPENROUTER_CASES:
+        body = build("openrouter", model, mode, params, refs).body
+        assert not {"provider", "user", "session_id", "callback_url", "previous_job_id"} & set(body)
+
+
 def test_every_supported_provider_model_mode_has_a_request_case():
     from backend.byok.catalog import CATALOG
 
-    covered = {("kie", c[0], c[1]) for c in KIE_CASES} | {("piapi", c[0], c[1]) for c in PIAPI_CASES}
+    covered = ({("kie", c[0], c[1]) for c in KIE_CASES} | {("piapi", c[0], c[1]) for c in PIAPI_CASES}
+               | {("openrouter", c[0], c[1]) for c in OPENROUTER_CASES})
     expected = {(o.provider, m.id, s.mode) for m in CATALOG for o in m.offerings for s in o.modes if s.supported}
     assert expected - covered == set()
 

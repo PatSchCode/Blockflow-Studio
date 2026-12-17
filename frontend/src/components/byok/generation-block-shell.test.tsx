@@ -70,7 +70,7 @@ describe('GenerationBlockShell states', () => {
     expect(screen.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/settings')
     expect(screen.getByRole('link', { name: /Create a Kie account/ })).toHaveAttribute('href', expect.stringContaining('kie.ai'))
     expect(screen.getByRole('link', { name: /Create a PiAPI account/ })).toHaveAttribute('href', expect.stringContaining('piapi.ai'))
-    await expect(latestExecute(props)({}, new AbortController().signal)).rejects.toThrow('Add a Kie or PiAPI API key in Settings')
+    await expect(latestExecute(props)({}, new AbortController().signal)).rejects.toThrow('Add a Kie, PiAPI or OpenRouter API key in Settings')
     expect(harness.requests('/api/generation/validate')).toHaveLength(0)
     expect(harness.requests('/api/generation/submit')).toHaveLength(0)
   })

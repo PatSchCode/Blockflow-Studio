@@ -59,6 +59,18 @@ PIAPI_OFFERED = {
     "image-upscaler",
 }
 KIE_OFFERED = set(VIDEO_IDS) | set(IMAGE_IDS) - {"seedream-5-lite"}
+# OpenRouter ids from GET /api/v1/videos/models, read 2026-12-17.
+OPENROUTER_VIDEO_IDS = {
+    "seedance-2": "bytedance/seedance-2.0",
+    "seedance-2-fast": "bytedance/seedance-2.0-fast",
+    "seedance-2-mini": "bytedance/seedance-2.0-mini",
+    "seedance-2.5": "bytedance/seedance-2.5",
+    "wan-3.0": "alibaba/wan-3.0",
+    "wan-3.0-prime": "alibaba/wan-3.0-prime",
+    "happywan": "alibaba/happywan",
+    "happywan-prime": "alibaba/happywan-prime",
+}
+OPENROUTER_OFFERED = set(OPENROUTER_VIDEO_IDS)
 
 
 def test_catalog_has_exactly_the_listed_models_with_names():
@@ -90,6 +102,27 @@ def test_provider_offering_matches_docs(model_id):
     model = ledger.get_model(model_id)
     assert model.offering("kie").offered is (model_id in KIE_OFFERED)
     assert model.offering("piapi").offered is (model_id in PIAPI_OFFERED)
+    assert model.offering("openrouter").offered is (model_id in OPENROUTER_OFFERED)
+
+
+@pytest.mark.parametrize("model_id", sorted((set(VIDEO_IDS) | set(IMAGE_IDS)) - OPENROUTER_OFFERED))
+def test_models_absent_from_openrouter_have_no_mode_mapping(model_id):
+    offering = ledger.get_model(model_id).offering("openrouter")
+    assert offering.offered is False
+    assert offering.modes == ()
+    assert offering.reason == "Not offered by OpenRouter"
+
+
+@pytest.mark.parametrize("model_id,openrouter_id", sorted(OPENROUTER_VIDEO_IDS.items()))
+def test_openrouter_video_ids_and_modes(model_id, openrouter_id):
+    offering = ledger.get_model(model_id).offering("openrouter")
+    assert [m.mode for m in offering.modes if m.supported] == [
+        "text_to_video", "image_to_video", "omni_reference_to_video"]
+    for spec in offering.modes:
+        assert spec.ids.model == openrouter_id
+        assert spec.prompt.requirement == "required"  # required_input_modalities: ["text"]
+        assert [s.key for s in spec.settings] == ["generate_audio", "seed"]
+        assert spec.setting("generate_audio").default is True
 
 
 @pytest.mark.parametrize("model_id", ["wan-3.0", "wan-3.0-prime", "happywan", "happywan-prime", "seedream-5.5", "gpt-image-2.6", "minimax-h3-image", "nano-banana-3"])
@@ -157,6 +190,14 @@ REFERENCE_LIMITS = [
     ("kie", "nano-banana-3", "image_to_image", {"image": 14}, None),
     ("piapi", "seedream-5-pro", "image_to_image", {"image": 10}, None),
     ("piapi", "seedream-5-lite", "image_to_image", {"image": 10}, None),
+    ("openrouter", "seedance-2", "omni_reference_to_video", {"image": 9, "video": 3, "audio": 3}, 12),
+    ("openrouter", "seedance-2-fast", "omni_reference_to_video", {"image": 9, "video": 3, "audio": 3}, 12),
+    ("openrouter", "seedance-2-mini", "omni_reference_to_video", {"image": 9, "video": 3, "audio": 3}, 12),
+    ("openrouter", "seedance-2.5", "omni_reference_to_video", {"image": 30, "video": 10, "audio": 10}, 50),
+    ("openrouter", "wan-3.0", "omni_reference_to_video", {"image": 10, "video": 5, "audio": 5}, None),
+    ("openrouter", "wan-3.0-prime", "omni_reference_to_video", {"image": 10, "video": 5, "audio": 5}, None),
+    ("openrouter", "happywan", "omni_reference_to_video", {"image": 50, "video": 10, "audio": 10}, None),
+    ("openrouter", "happywan-prime", "omni_reference_to_video", {"image": 50, "video": 10, "audio": 10}, None),
 ]
 
 
@@ -185,6 +226,8 @@ FRAME_ROLES = [
     ("kie", "wan-3.0-prime", True, True),
     ("kie", "happywan", True, True),
     ("kie", "happywan-prime", True, True),
+    *[("openrouter", m, True, True) for m in ("seedance-2", "seedance-2-fast", "seedance-2-mini", "seedance-2.5",
+                                              "wan-3.0", "wan-3.0-prime", "happywan", "happywan-prime")],
 ]
 
 
@@ -217,6 +260,15 @@ DURATIONS = [
     ("kie", "wan-3.0-prime", "omni_reference_to_video", 2, 30, 5, -1),
     ("kie", "happywan", "text_to_video", 2, 45, 5, -1),
     ("kie", "happywan-prime", "omni_reference_to_video", 2, 45, 5, -1),
+    # OpenRouter supported_durations: only Seedance 2.5 lists -1 (automatic).
+    ("openrouter", "seedance-2", "text_to_video", 4, 15, 5, None),
+    ("openrouter", "seedance-2-fast", "image_to_video", 4, 15, 5, None),
+    ("openrouter", "seedance-2-mini", "omni_reference_to_video", 4, 15, 5, None),
+    ("openrouter", "seedance-2.5", "text_to_video", 4, 30, 5, -1),
+    ("openrouter", "wan-3.0", "text_to_video", 2, 30, 5, None),
+    ("openrouter", "wan-3.0-prime", "image_to_video", 2, 30, 5, None),
+    ("openrouter", "happywan", "omni_reference_to_video", 2, 45, 5, None),
+    ("openrouter", "happywan-prime", "text_to_video", 2, 45, 5, None),
 ]
 
 
@@ -242,7 +294,31 @@ RESOLUTIONS = [
     ("kie", "wan-3.0", ("480P", "720P", "1080P"), "1080P"),
     ("kie", "happywan", ("480P", "720P", "1080P"), "1080P"),
     ("kie", "happywan-prime", ("480P", "720P", "1080P"), "1080P"),
+    ("openrouter", "seedance-2", ("480p", "720p", "1080p", "4K"), "720p"),
+    ("openrouter", "seedance-2-fast", ("480p", "720p"), "720p"),
+    ("openrouter", "seedance-2-mini", ("480p", "720p"), "720p"),
+    ("openrouter", "seedance-2.5", ("480p", "720p", "1080p"), "720p"),
+    ("openrouter", "wan-3.0", ("480p", "720p", "1080p"), "1080p"),
+    ("openrouter", "wan-3.0-prime", ("480p", "720p", "1080p"), "1080p"),
+    ("openrouter", "happywan", ("480p", "720p", "1080p"), "1080p"),
+    ("openrouter", "happywan-prime", ("480p", "720p", "1080p", "4K"), "1080p"),
 ]
+
+
+# OpenRouter supported_aspect_ratios: no "adaptive"; Seedance 2.0 adds 9:21. Image to Video leaves
+# the aspect ratio unset unless the user picks one (some providers follow the first frame).
+OR_SD2_ASPECTS = ("1:1", "3:4", "9:16", "4:3", "16:9", "21:9", "9:21")
+OR_SIX_ASPECTS = ("16:9", "4:3", "1:1", "3:4", "9:16", "21:9")
+
+
+@pytest.mark.parametrize("model_id,values", [
+    ("seedance-2", OR_SD2_ASPECTS), ("seedance-2-fast", OR_SD2_ASPECTS), ("seedance-2-mini", OR_SD2_ASPECTS),
+    ("seedance-2.5", OR_SIX_ASPECTS), ("wan-3.0", OR_SIX_ASPECTS), ("wan-3.0-prime", OR_SIX_ASPECTS),
+    ("happywan", OR_SIX_ASPECTS), ("happywan-prime", OR_SIX_ASPECTS)])
+def test_openrouter_aspect_ratios(model_id, values):
+    for mode, default in (("text_to_video", "16:9"), ("image_to_video", None), ("omni_reference_to_video", "16:9")):
+        a = ledger.get_mode_spec("openrouter", model_id, mode).aspect_ratios
+        assert (a.values, a.default) == (values, default), mode
 
 
 @pytest.mark.parametrize("provider,model_id,values,default", RESOLUTIONS)
@@ -320,13 +396,13 @@ def test_catalog_payload_lists_modes_kinds_unverified_and_unsupported():
 
 def test_catalog_payload_ignores_unknown_provider_names():
     payload = ledger.catalog_payload({"kie", "bogus"})
-    assert set(payload["providers"]) == {"kie", "piapi"}
+    assert set(payload["providers"]) == {"kie", "piapi", "openrouter"}
 
 
 def test_unverified_entries_are_well_formed():
     assert len(ledger.UNVERIFIED) >= 10
     for item in ledger.UNVERIFIED:
-        assert item.provider in {"kie", "piapi"}
+        assert item.provider in {"kie", "piapi", "openrouter"}
         assert item.field and item.detail
 
 
@@ -474,3 +550,35 @@ def test_nano_banana_3_follows_kie_docs():
 def test_nano_banana_3_mask_and_video_inputs_are_listed_as_unsupported():
     ids = {f["id"] for f in ledger.catalog_payload({"kie"})["unsupported_features"]}
     assert "nano_banana_mask_video" in ids
+
+
+def test_catalog_payload_offers_openrouter_with_its_own_key():
+    none = ledger.catalog_payload(set())
+    assert none["providers"]["openrouter"] == {"id": "openrouter", "name": "OpenRouter", "configured": False}
+    seedance = _payload_model(none, "seedance-2")
+    assert seedance["providers"]["openrouter"]["unavailable_reason"] == "Requires an OpenRouter API key"
+    kling = _payload_model(none, "kling-4.0")
+    assert kling["providers"]["openrouter"]["unavailable_reason"] == "Not offered by OpenRouter"
+
+    only = ledger.catalog_payload({"openrouter"})
+    assert _payload_model(only, "seedance-2")["available"] is True
+    assert _payload_model(only, "happywan-prime")["available"] is True
+    assert _payload_model(only, "kling-4.0")["available"] is False
+    assert _payload_model(only, "image-upscaler")["available"] is False
+
+
+def test_openrouter_mentions_are_the_listed_fallback():
+    """OpenRouter documents no way to name references in the prompt; the gap is in UNVERIFIED."""
+    for model_id in OPENROUTER_VIDEO_IDS:
+        for mode in ("image_to_video", "omni_reference_to_video"):
+            m = _mentions("openrouter", model_id, mode)
+            assert (m.image, m.video, m.audio, m.documented) == ("Image{n}", "Video{n}", "Audio{n}", False)
+
+
+def test_openrouter_unverified_and_unsupported_entries():
+    fields = {u.field for u in ledger.UNVERIFIED if u.provider == "openrouter"}
+    assert {"prompt mention syntax", "reference limits", "task status", "aspect_ratio",
+            "zero data retention", "urls"} <= fields
+    features = {f["id"] for f in ledger.UNSUPPORTED_FEATURES}
+    assert {"openrouter_provider_routing", "openrouter_passthrough_options", "openrouter_previous_job",
+            "happywan_edit_extend", "remote_cancel"} <= features

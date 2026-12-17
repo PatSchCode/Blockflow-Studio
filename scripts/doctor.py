@@ -526,7 +526,7 @@ def check_providers(env: Env) -> Check:
                         if isinstance(p, dict) and p.get("configured") is True)
     if not configured:
         return Check("providers", WARN, "No provider key is saved.",
-                     f"The user enters a Kie or PiAPI key in the app: http://localhost:{env.frontend_port()} "
+                     f"The user enters a Kie, PiAPI or OpenRouter key in the app: http://localhost:{env.frontend_port()} "
                      "-> Settings -> API keys (never in chat or a file).")
     return Check("providers", OK, f"Key saved for: {', '.join(configured)}.")
 

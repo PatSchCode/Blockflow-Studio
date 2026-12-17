@@ -11,8 +11,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Literal
 
-PROVIDERS: tuple[str, ...] = ("kie", "piapi")
-PROVIDER_NAMES: dict[str, str] = {"kie": "Kie", "piapi": "PiAPI"}
+PROVIDERS: tuple[str, ...] = ("kie", "piapi", "openrouter")
+PROVIDER_NAMES: dict[str, str] = {"kie": "Kie", "piapi": "PiAPI", "openrouter": "OpenRouter"}
 
 MODES: tuple[str, ...] = (
     "text_to_video",

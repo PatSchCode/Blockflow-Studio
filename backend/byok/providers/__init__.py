@@ -1,4 +1,4 @@
-"""Provider adapters. Blocks never call Kie or PiAPI directly; they go through these."""
+"""Provider adapters. Blocks never call Kie, PiAPI or OpenRouter directly; they go through these."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ from backend.byok.providers.base import (
     SubmitResult,
 )
 from backend.byok.providers.kie import KieAdapter
+from backend.byok.providers.openrouter import OpenRouterAdapter
 from backend.byok.providers.piapi import PiAPIAdapter
 
-ADAPTERS: dict[str, type[ProviderAdapter]] = {"kie": KieAdapter, "piapi": PiAPIAdapter}
+ADAPTERS: dict[str, type[ProviderAdapter]] = {"kie": KieAdapter, "piapi": PiAPIAdapter,
+                                              "openrouter": OpenRouterAdapter}
 
 
 def get_adapter(provider: str, transport: Transport | None = None, retry: RetryPolicy | None = None) -> ProviderAdapter:

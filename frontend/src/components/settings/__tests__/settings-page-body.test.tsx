@@ -107,17 +107,19 @@ describe('changing section keeps the URL in step', () => {
 describe('where every setting lives', () => {
   const groupTitles = () => screen.queryAllByRole('heading', { level: 3 }).map((h) => h.textContent)
 
-  test('API keys: Kie and PiAPI only', async () => {
+  test('API keys: Kie, PiAPI and OpenRouter (its one key also runs the Prompt Writer)', async () => {
     const { container } = render('tab=credentials')
     expect(await screen.findByRole('button', { name: 'Add key for Kie' })).toBeInTheDocument()
     expect(screen.getByRole('group', { name: 'PiAPI' })).toBeInTheDocument()
-    expect(screen.queryByRole('group', { name: 'OpenRouter' })).not.toBeInTheDocument()
+    expect(screen.getByRole('group', { name: 'OpenRouter' })).toBeInTheDocument()
     expect(container).not.toHaveTextContent(/tmpfiles|ollama/i)
   })
 
-  test('Prompt Writer: OpenRouter, then the local servers and the custom server', async () => {
+  test('Prompt Writer: a pointer to the OpenRouter key, then the local servers and the custom server', async () => {
     render('tab=prompt-writer')
-    expect(await screen.findByRole('button', { name: 'Add key for OpenRouter' })).toBeInTheDocument()
+    const note = await screen.findByText(/uses the openrouter key from/i)
+    expect(within(note).getByRole('link', { name: 'API keys' })).toHaveAttribute('href', '/settings?tab=credentials')
+    expect(screen.queryByRole('button', { name: 'Add key for OpenRouter' })).not.toBeInTheDocument()
     expect(groupTitles()).toEqual(['Local servers', 'Custom server'])
     expect(await screen.findByRole('textbox', { name: 'Ollama address' })).toBeInTheDocument()
     expect(screen.getByRole('textbox', { name: 'LM Studio address' })).toBeInTheDocument()

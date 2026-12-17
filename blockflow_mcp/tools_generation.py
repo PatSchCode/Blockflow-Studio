@@ -256,7 +256,7 @@ def generate(provider: str, model: str, mode: str, prompt: str = "", duration: i
              max_cost_usd: float | None = None, allow_unknown_cost: bool = False,
              label: str | None = None, character: str | None = None) -> dict[str, Any]:
     """Run an image or video generation. THIS SPENDS THE USER'S PROVIDER
-    CREDITS (Kie or PiAPI, billed by the provider). Check the cost with
+    CREDITS (Kie, PiAPI or OpenRouter, billed by the provider). Check the cost with
     `estimate_cost` first and pass `max_cost_usd` to cap it.
 
     Steps: validate -> estimate -> submit. Refused, with nothing sent, when
@@ -401,7 +401,7 @@ def generate_batch(provider: str, model: str, mode: str, items: list[dict[str, A
                    settings: dict[str, Any] | None = None, max_cost_usd: float | None = None,
                    max_total_cost_usd: float | None = None, allow_unknown_cost: bool = False) -> dict[str, Any]:
     """Run 1 to 20 image or video generations with one model and settings. THIS
-    SPENDS THE USER'S PROVIDER CREDITS for every item (Kie or PiAPI, billed by
+    SPENDS THE USER'S PROVIDER CREDITS for every item (Kie, PiAPI or OpenRouter, billed by
     the provider). Check the cost of each with `estimate_cost` first, and pass
     `max_cost_usd` and `max_total_cost_usd` to cap it.
 

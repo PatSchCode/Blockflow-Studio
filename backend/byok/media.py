@@ -19,7 +19,8 @@ Uploader = Callable[[Path, str], str]
 FallbackUploader = Callable[[Path], str]
 
 # Provider upload failures that mean "use the fallback host instead".
-FALLBACK_CODES = frozenset({"plan_required", "file_too_large", "unsupported_file_type"})
+# ``no_upload_api``: the provider has no upload of its own (OpenRouter).
+FALLBACK_CODES = frozenset({"plan_required", "file_too_large", "unsupported_file_type", "no_upload_api"})
 
 _PASS_THROUGH = ("http://", "https://", "asset://")
 
