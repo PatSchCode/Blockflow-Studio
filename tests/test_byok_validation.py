@@ -595,3 +595,35 @@ def test_openrouter_settings():
     assert "invalid_setting" in codes(validate_request("openrouter", "seedance-2", "text_to_video", bad, []))
     kie_only = {**P, "settings": {"nsfw_checker": True}}
     assert "unknown_setting" in codes(validate_request("openrouter", "seedance-2", "text_to_video", kie_only, []))
+
+
+@pytest.mark.parametrize("model_id,resolution,ok", [
+    ("seedream-5-pro", "2K", True), ("seedream-5-pro", "4K", False), ("seedream-5-lite", "4K", True),
+    ("seedream-5-lite", "1K", False), ("nano-banana-3", "8K", True), ("minimax-h3-image", "8K", False),
+])
+def test_openrouter_image_resolutions(model_id, resolution, ok):
+    issues = validate_request("openrouter", model_id, "text_to_image", {**P, "resolution": resolution}, [])
+    assert ("invalid_resolution" not in codes(issues)) is ok
+
+
+def test_openrouter_image_reference_limits():
+    assert "too_many_references" in codes(validate_request(
+        "openrouter", "seedream-5.5", "image_to_image", P, [img() for _ in range(11)]))
+    assert codes(validate_request("openrouter", "minimax-h3-image", "image_to_image", P,
+                                  [img() for _ in range(16)])) == []
+    assert "too_few_references" in codes(validate_request("openrouter", "nano-banana-3", "image_to_image", P, []))
+
+
+def test_openrouter_transparent_background_needs_png():
+    bad = {**P, "settings": {"background": "transparent", "output_format": "jpeg"}}
+    assert "setting_conflict" in codes(validate_request("openrouter", "seedream-5-pro", "text_to_image", bad, []))
+    ok = {**P, "settings": {"background": "transparent", "output_format": "png"}}
+    assert codes(validate_request("openrouter", "seedream-5-pro", "text_to_image", ok, [])) == []
+
+
+def test_openrouter_image_settings_are_only_the_listed_ones():
+    seed = {**P, "settings": {"seed": 1}}
+    assert "unknown_setting" in codes(validate_request("openrouter", "seedream-5-flash", "text_to_image", seed, []))
+    assert "unknown_setting" in codes(validate_request("openrouter", "minimax-h3-image", "text_to_image", seed, []))
+    fmt = {**P, "settings": {"output_format": "png"}}
+    assert "unknown_setting" in codes(validate_request("openrouter", "nano-banana-3", "text_to_image", fmt, []))

@@ -21,7 +21,7 @@ bugs, and report them (see [Beta status](#beta-status)).
 | Ports | frontend `47300`, backend `47301`; override with `FRONTEND_PORT` / `BACKEND_PORT`. Both listen on `127.0.0.1`; `BLOCKFLOW_ALLOWED_ORIGINS` (environment or the repository `.env`) or a stored `allowed_origins` preference with at least one origin makes both listen on every IPv4 address, for use from another device (the backend too: uploads, character files, Video FX and the updater call its port directly, `lib/backend-url.ts`). Example: `BLOCKFLOW_ALLOWED_ORIGINS=http://192.168.1.20:47300 uv run app.py`. Anyone on the same network can then open the app and see generated files; the backend accepts changes only from the listed origins. Decided at each start of either server (a restart applies a change) by `frontend_host` in `backend/app_update/launcher_protocol.py`, which reads that one preference read-only |
 | User data | settings database (keys), jobs, runs, flows. Default: macOS `~/Library/Application Support/BlockFlow Studio`, Windows `%LOCALAPPDATA%\BlockFlow Studio`, Linux `$XDG_DATA_HOME/blockflow-studio` or `~/.local/share/blockflow-studio`. `BLOCKFLOW_DATA_DIR` (or `BLOCKFLOW_HOME`) overrides it. |
 | Output folder | `<user data>/output` unless the user chose another in the Welcome dialog or in Settings, then Files & history |
-| Providers | Kie, PiAPI and OpenRouter (video only; its offerings are in `backend/byok/catalog_openrouter.py`), described by the capability ledger in `backend/byok/` |
+| Providers | Kie, PiAPI and OpenRouter (its offerings are in `backend/byok/catalog_openrouter.py`), described by the capability ledger in `backend/byok/` |
 | Remote ComfyUI | Labelled workflows on the user's own RunPod pod, through its proxy address (`backend/remote_comfyui/`). It is separate from the ledger: no API key, cost estimate, budget or pod control. MCP runs one only with the user's yes (`blockflow_mcp/tools_comfyui.py`). The pod bills until the user stops it on RunPod |
 | Repository | `Hearmeman24/Blockflow-Studio` (also in `package.json` and `backend/app_update/settings.py`; `tests/test_repo_identity.py` keeps them in step) |
 
@@ -452,7 +452,8 @@ app deliberately does not offer in `UNSUPPORTED_FEATURES`.
   `_build_input`. PiAPI (`backend/byok/providers/piapi.py`): `BUILDERS` maps
   the model string to a builder returning `(task_type, input, config)`.
   OpenRouter (`backend/byok/providers/openrouter.py`): one `/api/v1/videos`
-  body for every video model; its offerings live in
+  body for every video model and one `/api/v1/images/jobs` body for every
+  image model (image jobs always answer with signed URLs, never base64); its offerings live in
   `backend/byok/catalog_openrouter.py`, which `catalog.py` applies in one line,
   so upstream changes to `catalog.py` merge cleanly. It has no upload (local
   references need the temporary public link) and downloads only the signed

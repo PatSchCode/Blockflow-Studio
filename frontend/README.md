@@ -41,7 +41,7 @@ See the [main README](../README.md).
 
 | Block | What it does |
 |-------|-------------|
-| **Text to Video / Image to Video / Omni Reference to Video / Text to Image / Image to Image** | Generate with Kie, PiAPI or OpenRouter (video only); the provider and model selectors come from the capability ledger |
+| **Text to Video / Image to Video / Omni Reference to Video / Text to Image / Image to Image** | Generate with Kie, PiAPI or OpenRouter; the provider and model selectors come from the capability ledger |
 | **Upload Image** | Upload local images; outputs a local path and, if enabled, a temporary public URL |
 | **Video Loader** | Upload a local video or paste a URL |
 | **Prompt From Txt** | Read prompts from a text file |

@@ -47,7 +47,7 @@ build a left-to-right pipeline, for example Image Loader, then Image to Image,
 then Image Viewer, and press **Run Pipeline**. Requests go to
 [Kie](https://kie.ai/?ref=071ed206b70bc522e7626d3b4d1ad069),
 [PiAPI](https://piapi.ai/?ref=dbc2855b-3394-4052-8b8a-6dcc471bfced) and
-[OpenRouter](https://openrouter.ai) (video models) with your own keys, so you pay
+[OpenRouter](https://openrouter.ai) with your own keys, so you pay
 the providers directly. The OpenRouter key also runs the Prompt Writer. Generated files are saved on your
 computer and listed on the **Artifacts** page.
 

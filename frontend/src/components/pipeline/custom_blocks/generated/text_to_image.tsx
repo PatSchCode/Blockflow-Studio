@@ -15,7 +15,7 @@ function TextToImageBlock(props: BlockComponentProps) {
 export const blockDef: BlockDef = {
   type: 'textToImage',
   label: 'Text to Image',
-  description: 'Generate an image from a prompt with your Kie or PiAPI key.',
+  description: 'Generate an image from a prompt with your Kie, PiAPI or OpenRouter key.',
   size: 'lg',
   role: 'image',
   canStart: true,

@@ -415,3 +415,102 @@ def test_balance_with_a_rejected_key_raises_auth():
 def test_unreadable_balance_is_unavailable(payload):
     a, _ = adapter(payload)
     assert a.get_balance(KEY).status == "unavailable"
+
+
+# ------------------------------------------------------------------ images (POST /api/v1/images/jobs)
+
+IMG_JOB = "gen-img-1789480874-Ab3dEf9hIjKlMnOpQrSt"
+IMAGE_JOBS = "https://openrouter.ai/api/v1/images/jobs"
+IMG_SIGNED = "https://openrouter.ai/api/v1/images/media/tok456"
+
+
+def img_job(status, **fields):
+    return {"id": IMG_JOB, "generation_id": IMG_JOB, "polling_url": f"{IMAGE_JOBS}/{IMG_JOB}", "status": status,
+            **fields}
+
+
+def image_request(model="seedream-5-pro", mode="text_to_image"):
+    return get_adapter("openrouter").build_request(model, mode, {"prompt": "a fox"}, [])
+
+
+def test_image_submit_creates_a_job_and_is_never_retried():
+    a, t = adapter(resp(202, img_job("pending")))
+    result = a.submit(image_request(), KEY)
+    assert result.remote_job_id == IMG_JOB and result.initial is None
+    assert [(c["method"], c["url"]) for c in t.calls] == [("POST", IMAGE_JOBS)]
+    assert t.calls[0]["body"]["response_format"] == "url"
+
+
+def test_image_poll_uses_the_image_job_endpoint_and_returns_signed_urls_with_the_charge():
+    a, t = adapter(img_job("completed", urls=[IMG_SIGNED, IMG_SIGNED + "b"], expires_at=1748458800,
+                           usage={"cost": 0.04, "completion_tokens": 4175}))
+    result = a.poll(IMG_JOB, KEY, "image")
+    assert (t.calls[0]["method"], t.calls[0]["url"]) == ("GET", f"{IMAGE_JOBS}/{IMG_JOB}")
+    assert result.status == ProviderTaskStatus.COMPLETED
+    assert [(o.kind, o.url) for o in result.outputs] == [("image", IMG_SIGNED), ("image", IMG_SIGNED + "b")]
+    assert result.cost.as_dict() == {"amount": 0.04, "unit": "usd", "usd_equivalent": 0.04}
+
+
+def test_image_poll_on_a_regional_host():
+    a, t = adapter(resp(202, {**img_job("pending"), "polling_url": f"https://us.openrouter.ai/api/v1/images/jobs/{IMG_JOB}"}),
+                   img_job("in_progress"))
+    remote = a.submit(image_request(), KEY).remote_job_id
+    assert remote == f"{IMG_JOB}@us.openrouter.ai"
+    assert a.poll(remote, KEY, "image").status == ProviderTaskStatus.RUNNING
+    assert t.calls[1]["url"] == f"https://us.openrouter.ai/api/v1/images/jobs/{IMG_JOB}"
+
+
+def test_a_video_polling_url_is_not_kept_for_an_image_job():
+    a, _ = adapter(resp(202, {**img_job("pending"), "polling_url": f"https://eu.openrouter.ai/api/v1/videos/{IMG_JOB}"}))
+    assert a.submit(image_request(), KEY).remote_job_id == IMG_JOB
+
+
+def test_poll_picks_the_endpoint_from_the_job_id_when_the_kind_is_unknown():
+    a, t = adapter(img_job("pending"), job("pending"))
+    a.poll(IMG_JOB, KEY, None)
+    a.poll(JOB, KEY, None)
+    assert [c["url"] for c in t.calls] == [f"{IMAGE_JOBS}/{IMG_JOB}", f"{VIDEOS}/{JOB}"]
+
+
+def test_image_job_completed_with_base64_instead_of_urls_fails_explicitly():
+    """A job always answers with signed URLs; base64 is never saved silently or dropped."""
+    a, _ = adapter(img_job("completed", data=[{"b64_json": "iVBORw0KGgo=", "media_type": "image/png"}],
+                           usage={"cost": 0.04}))
+    with pytest.raises(ProviderError) as exc:
+        a.poll(IMG_JOB, KEY, "image")
+    e = exc.value
+    assert e.kind == "provider_failure" and e.retryable is True
+    assert e.cost.amount == 0.04
+    assert IMG_JOB in e.message and "iVBOR" not in e.message
+
+
+@pytest.mark.parametrize("urls", [[], None, ["http://insecure.test/x.png"]])
+def test_image_job_completed_without_usable_urls_fails(urls):
+    payload = img_job("completed", usage={"cost": 0.02})
+    if urls is not None:
+        payload["urls"] = urls
+    a, _ = adapter(payload)
+    with pytest.raises(ProviderError):
+        a.poll(IMG_JOB, KEY, "image")
+
+
+def test_image_job_failed_reports_the_reason():
+    a, _ = adapter(img_job("failed", error="Image blocked by the provider's safety system"))
+    result = a.poll(IMG_JOB, KEY, "image")
+    assert result.status == ProviderTaskStatus.FAILED
+    assert result.error.kind == "content_rejected"
+
+
+def test_image_job_refused_because_urls_cannot_be_issued_explains_zdr():
+    a, _ = adapter(err(400, "Image jobs cannot return URLs with zero data retention enabled"))
+    with pytest.raises(ProviderError) as exc:
+        a.submit(image_request(), KEY)
+    assert exc.value.provider_code == "zdr" and "Zero Data Retention" in exc.value.message
+
+
+@pytest.mark.parametrize("payload", [{"status": "pending"}, b"not json", {"id": IMG_JOB}])
+def test_image_submit_or_poll_with_a_broken_answer_is_malformed(payload):
+    a, _ = adapter(resp(202, payload))
+    with pytest.raises(ProviderError) as exc:
+        a.submit(image_request(), KEY) if payload != {"id": IMG_JOB} else a.poll(IMG_JOB, KEY, "image")
+    assert exc.value.kind == "malformed_response"

@@ -1,11 +1,14 @@
-"""OpenRouter adapter: the asynchronous Video Generation API.
+"""OpenRouter adapter: the asynchronous video and image job APIs.
 
 ``POST /api/v1/videos`` answers ``202`` with a job id and an absolute
 ``polling_url`` on the job's regional host; ``GET /api/v1/videos/{jobId}``
 reports the status. A completed job lists signed ``urls`` that need no key
 (each one redirects to the stored video), so the generation service's
 ordinary download takes them; the keyed ``unsigned_urls`` are never used.
-Errors use ``{"error": {"code", "message", "metadata"}}``.
+Images use the job API too (``POST /api/v1/images/jobs``, then
+``GET /api/v1/images/jobs/{jobId}``), which always answers with signed URLs,
+so no base64 is ever handled. Errors use
+``{"error": {"code", "message", "metadata"}}``.
 
 Source: openrouter.ai/docs/api_reference/videos and the API reference pages
 for videos, credits and key, read 2026-12-17. Capabilities per model are in
@@ -47,7 +50,7 @@ from backend.byok.providers.base import (
     unique_outputs,
     unknown_status_error,
 )
-from backend.byok.spec import VIDEO_MODES, Reference
+from backend.byok.spec import IMAGE_MODES, VIDEO_MODES, Reference
 from backend.statuses import ProviderTaskStatus
 
 API_HOST = "openrouter.ai"
@@ -56,6 +59,9 @@ API_HOST = "openrouter.ai"
 API_HOSTS = frozenset({"openrouter.ai", "eu.openrouter.ai", "us.openrouter.ai"})
 VIDEOS_PATH = "/api/v1/videos"
 VIDEOS_URL = f"https://{API_HOST}{VIDEOS_PATH}"
+IMAGE_JOBS_PATH = "/api/v1/images/jobs"
+IMAGE_JOBS_URL = f"https://{API_HOST}{IMAGE_JOBS_PATH}"
+_IMAGE_JOB_PREFIX = "gen-img-"
 CREDITS_URL = f"https://{API_HOST}/api/v1/credits"
 KEY_URL = f"https://{API_HOST}/api/v1/key"
 ACTIVITY_URL = "https://openrouter.ai/activity"
@@ -132,6 +138,29 @@ def _video_body(prep: Prepared) -> dict[str, Any]:
     return body
 
 
+def _image_body(prep: Prepared) -> dict[str, Any]:
+    p = prep.params
+    body: dict[str, Any] = {"model": prep.spec.ids.model}
+    if p["prompt"] is not None:
+        body["prompt"] = p["prompt"]
+    for key in ("resolution", "aspect_ratio"):
+        if p[key] is not None:
+            body[key] = p[key]
+    for key in ("output_format", "background", "seed"):
+        value = p["settings"].get(key)
+        if value is not None:
+            body[key] = value
+    if prep.spec.mode == "image_to_image":
+        body["input_references"] = [_part("image", r.url) for r in prep.refs if r.kind == "image"]
+    # Jobs always answer with signed URLs; sent so the intent is explicit.
+    body["response_format"] = "url"
+    return body
+
+
+def _jobs_path(url: str) -> str:
+    return IMAGE_JOBS_PATH if urlsplit(url).path.startswith(IMAGE_JOBS_PATH) else VIDEOS_PATH
+
+
 class OpenRouterAdapter(ProviderAdapter):
     name = "openrouter"
 
@@ -140,14 +169,18 @@ class OpenRouterAdapter(ProviderAdapter):
     def build_request(self, model_id: str, mode: str, params: Mapping[str, Any] | None,
                       references: Sequence[Reference | Mapping[str, Any]] | None) -> ProviderRequest:
         prep = self.prepare(model_id, mode, params, references)
-        if mode not in VIDEO_MODES:
+        if mode in VIDEO_MODES:
+            url, body = VIDEOS_URL, _video_body(prep)
+        elif mode in IMAGE_MODES:
+            url, body = IMAGE_JOBS_URL, _image_body(prep)
+        else:
             raise ProviderError("unsupported", f"OpenRouter has no request mapping for {mode}.", provider=self.name,
                                 retryable=False)
         return ProviderRequest(
-            provider=self.name, model_id=model_id, mode=mode, method="POST", url=VIDEOS_URL,
+            provider=self.name, model_id=model_id, mode=mode, method="POST", url=url,
             headers=(("Content-Type", "application/json"), ("Accept", "application/json"),
                      ("User-Agent", USER_AGENT)),
-            body=_video_body(prep), output_kind=get_model(model_id).output, warnings=prep.warnings,
+            body=body, output_kind=get_model(model_id).output, warnings=prep.warnings,
         )
 
     # -- helpers -----------------------------------------------------------------
@@ -199,23 +232,27 @@ class OpenRouterAdapter(ProviderAdapter):
     def _malformed(self, message: str, retryable: bool = False, cost: Cost | None = None) -> ProviderError:
         return ProviderError("malformed_response", message, provider=self.name, retryable=retryable, cost=cost)
 
-    def _job_url(self, remote_job_id: str) -> str:
+    def _job_url(self, remote_job_id: str, expected_kind: str | None) -> str:
         job_id, _, host = str(remote_job_id).partition("@")
         host = host or API_HOST
         if host not in API_HOSTS or not _JOB_ID_RE.match(job_id):
             raise self._malformed("BlockFlow cannot poll this OpenRouter job: its id or host is not one "
                                   "OpenRouter uses.")
-        return f"https://{host}{VIDEOS_PATH}/{quote(job_id, safe='')}"
+        if expected_kind is None:
+            path = IMAGE_JOBS_PATH if job_id.startswith(_IMAGE_JOB_PREFIX) else VIDEOS_PATH
+        else:
+            path = IMAGE_JOBS_PATH if expected_kind == "image" else VIDEOS_PATH
+        return f"https://{host}{path}/{quote(job_id, safe='')}"
 
     @staticmethod
-    def _remote_job_id(job_id: str, polling_url: Any) -> str:
+    def _remote_job_id(job_id: str, polling_url: Any, jobs_path: str) -> str:
         """The job id, plus ``@host`` when the polling URL is on a regional host."""
         if not isinstance(polling_url, str):
             return job_id
         parts = urlsplit(polling_url)
         host = (parts.hostname or "").lower()
         if (parts.scheme == "https" and host in API_HOSTS and host != API_HOST
-                and parts.path == f"{VIDEOS_PATH}/{job_id}"):
+                and parts.path == f"{jobs_path}/{job_id}"):
             return f"{job_id}@{host}"
         return job_id
 
@@ -236,11 +273,11 @@ class OpenRouterAdapter(ProviderAdapter):
         job_id = data.get("id") if isinstance(data, Mapping) else None
         if not isinstance(job_id, str) or not _JOB_ID_RE.match(job_id):
             raise self._malformed("OpenRouter accepted the request but returned no job id.")
-        return SubmitResult(self._remote_job_id(job_id, data.get("polling_url")))
+        return SubmitResult(self._remote_job_id(job_id, data.get("polling_url"), _jobs_path(request.url)))
 
     def poll(self, remote_job_id: str, api_key: str, expected_kind: str | None = None) -> PollResult:
         key = self._require_key(api_key)
-        url = self._job_url(remote_job_id)
+        url = self._job_url(remote_job_id, expected_kind)
         data = with_retry(lambda: self._call("GET", url, key, timeout=self.poll_timeout_s), self.retry)
         if not isinstance(data, Mapping) or "status" not in data or not isinstance(data.get("id"), str):
             raise self._malformed("OpenRouter returned a job without an id or status.")
@@ -258,13 +295,16 @@ class OpenRouterAdapter(ProviderAdapter):
             if isinstance(urls, list) else []
         outputs = unique_outputs([(output_kind_for(u, expected_kind), u) for u in signed])
         if not outputs:
-            # Finished and billed, but only the keyed links came back. Poll again
-            # (the signed copy may appear); the job keeps the charge if it never does.
+            # Finished and billed, but no signed link came back (only keyed links,
+            # or base64 data). Poll again (the signed copy may appear); the job
+            # keeps the charge if it never does. Nothing is saved silently.
             job_id = str(remote_job_id).partition("@")[0]
+            inline = " It sent the result as inline data, which BlockFlow does not save." \
+                if isinstance(data.get("data"), list) and data.get("data") else ""
             raise ProviderError(
                 "provider_failure",
                 f"OpenRouter finished job {job_id} but returned no download link that works without the API key, "
-                f"and BlockFlow does not send the key to download. Download it from {ACTIVITY_URL}.",
+                f"and BlockFlow does not send the key to download.{inline} Download it from {ACTIVITY_URL}.",
                 provider=self.name, retryable=True, cost=cost)
         return PollResult(status, raw, 1.0, outputs, cost=cost)
 

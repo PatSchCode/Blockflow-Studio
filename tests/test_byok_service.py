@@ -1649,3 +1649,28 @@ def test_openrouter_local_reference_uses_the_public_link_when_allowed(openrouter
     assert fallback.calls == [(env.out / "frame.png").resolve()]
     assert json.loads(transport.calls[0]["body"])["frame_images"] == [
         {"type": "image_url", "image_url": {"url": "https://tmpfiles.test/dl/9/ref"}, "frame_type": "first_frame"}]
+
+
+OR_IMG_JOB = "gen-img-1789480874-Ab3dEf9hIjKlMnOpQrSt"
+OR_IMG_SIGNED = "https://openrouter.ai/api/v1/images/media/tok-img"
+
+
+def test_openrouter_image_job_happy_path(openrouter_env):
+    env = openrouter_env
+    polling = f"https://openrouter.ai/api/v1/images/jobs/{OR_IMG_JOB}"
+    transport = FakeTransport(
+        HttpResponse(202, json.dumps({"id": OR_IMG_JOB, "polling_url": polling, "status": "pending"}).encode()),
+        {"id": OR_IMG_JOB, "polling_url": polling, "status": "completed", "urls": [OR_IMG_SIGNED],
+         "usage": {"cost": 0.04}},
+    )
+    env.use_transport("openrouter", transport)
+    env.downloads.files[OR_IMG_SIGNED] = ("image/png", b"PNG-BYTES")
+    final = finish(service.submit_generation(
+        {"provider": "openrouter", "model": "seedream-5.5", "mode": "text_to_image", "params": {"prompt": "a fox"}}))
+    assert final["status"] == "COMPLETED", final
+    assert final["cost"]["amount"] == 0.04
+    [out] = final["outputs"]
+    assert out["kind"] == "image" and out["url"] == OR_IMG_SIGNED
+    assert env.downloads.calls == [OR_IMG_SIGNED]
+    assert transport.calls[0]["url"] == "https://openrouter.ai/api/v1/images/jobs"
+    assert transport.calls[1]["url"] == polling

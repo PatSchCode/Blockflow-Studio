@@ -15,7 +15,7 @@ function ImageToImageBlock(props: BlockComponentProps) {
 export const blockDef: BlockDef = {
   type: 'imageToImage',
   label: 'Image to Image',
-  description: 'Edit or restyle images, or upscale one, with your Kie or PiAPI key.',
+  description: 'Edit or restyle images, or upscale one, with your Kie, PiAPI or OpenRouter key.',
   size: 'lg',
   role: 'image',
   canStart: true,

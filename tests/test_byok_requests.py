@@ -460,6 +460,68 @@ OPENROUTER_CASES = [
 ]
 
 
+OPENROUTER_IMAGE_JOBS = "https://openrouter.ai/api/v1/images/jobs"
+_URL = {"response_format": "url"}
+
+# OpenRouter images: POST /api/v1/images/jobs (asynchronous; outputs are always signed URLs).
+# Capabilities from GET /api/v1/images/models, read 2026-12-17.
+OPENROUTER_IMAGE_CASES = [
+    ("seedream-5-pro", "text_to_image", {"prompt": PROMPT}, [],
+     {"model": "bytedance-seed/seedream-5-0-pro", "prompt": PROMPT, "resolution": "1K", "aspect_ratio": "1:1",
+      "output_format": "png", "background": "auto", **_URL}),
+    ("seedream-5-pro", "text_to_image",
+     {"prompt": PROMPT, "resolution": "2K", "aspect_ratio": "9:19.5",
+      "settings": {"output_format": "png", "background": "transparent", "seed": 5}}, [],
+     {"model": "bytedance-seed/seedream-5-0-pro", "prompt": PROMPT, "resolution": "2K", "aspect_ratio": "9:19.5",
+      "output_format": "png", "background": "transparent", "seed": 5, **_URL}),
+    ("seedream-5-pro", "image_to_image", {"prompt": PROMPT}, [ref("image", I1), ref("image", I2)],
+     {"model": "bytedance-seed/seedream-5-0-pro", "prompt": PROMPT, "resolution": "1K", "aspect_ratio": "auto",
+      "output_format": "png", "background": "auto", "input_references": [_or_img(I1), _or_img(I2)], **_URL}),
+    ("seedream-5-flash", "text_to_image", {"prompt": PROMPT, "resolution": "1.5K"}, [],
+     {"model": "bytedance-seed/seedream-5-0-flash", "prompt": PROMPT, "resolution": "1.5K", "aspect_ratio": "1:1",
+      "output_format": "png", "background": "auto", **_URL}),
+    ("seedream-5-flash", "image_to_image", {"prompt": PROMPT, "settings": {"output_format": "jpeg"}},
+     [ref("image", I1)],
+     {"model": "bytedance-seed/seedream-5-0-flash", "prompt": PROMPT, "resolution": "1K", "aspect_ratio": "auto",
+      "output_format": "jpeg", "background": "auto", "input_references": [_or_img(I1)], **_URL}),
+    ("seedream-5-lite", "text_to_image", {"prompt": PROMPT, "resolution": "4K", "settings": {"seed": 0}}, [],
+     {"model": "bytedance-seed/seedream-5-0-lite", "prompt": PROMPT, "resolution": "4K", "aspect_ratio": "1:1",
+      "output_format": "png", "seed": 0, **_URL}),
+    ("seedream-5-lite", "image_to_image", {"prompt": PROMPT, "aspect_ratio": "16:9"}, [ref("image", I1)],
+     {"model": "bytedance-seed/seedream-5-0-lite", "prompt": PROMPT, "resolution": "2K", "aspect_ratio": "16:9",
+      "output_format": "png", "input_references": [_or_img(I1)], **_URL}),
+    ("seedream-5.5", "text_to_image", {"prompt": PROMPT}, [],
+     {"model": "bytedance-seed/seedream-5-5", "prompt": PROMPT, "resolution": "2K", "aspect_ratio": "1:1",
+      "output_format": "png", "background": "auto", **_URL}),
+    ("seedream-5.5", "image_to_image", {"prompt": PROMPT}, [ref("image", I1)],
+     {"model": "bytedance-seed/seedream-5-5", "prompt": PROMPT, "resolution": "2K", "aspect_ratio": "auto",
+      "output_format": "png", "background": "auto", "input_references": [_or_img(I1)], **_URL}),
+    ("minimax-h3-image", "text_to_image", {"prompt": PROMPT, "aspect_ratio": "2.35:1"}, [],
+     {"model": "minimax/minimax-h3-image", "prompt": PROMPT, "resolution": "2K", "aspect_ratio": "2.35:1",
+      "output_format": "png", **_URL}),
+    ("minimax-h3-image", "image_to_image", {"prompt": PROMPT, "resolution": "4K", "settings": {"output_format": "webp"}},
+     [ref("image", I1)],
+     {"model": "minimax/minimax-h3-image", "prompt": PROMPT, "resolution": "4K", "aspect_ratio": "auto",
+      "output_format": "webp", "input_references": [_or_img(I1)], **_URL}),
+    ("nano-banana-3", "text_to_image", {"prompt": PROMPT, "resolution": "8K", "aspect_ratio": "8:1"}, [],
+     {"model": "google/gemini-nano-banana-3", "prompt": PROMPT, "resolution": "8K", "aspect_ratio": "8:1",
+      "background": "auto", **_URL}),
+    ("nano-banana-3", "image_to_image", {"prompt": PROMPT}, [ref("image", I1)],
+     {"model": "google/gemini-nano-banana-3", "prompt": PROMPT, "resolution": "1K", "background": "auto",
+      "input_references": [_or_img(I1)], **_URL}),
+]
+
+
+@pytest.mark.parametrize("model,mode,params,refs,body", OPENROUTER_IMAGE_CASES,
+                         ids=[f"{c[0]}-{c[1]}-{i}" for i, c in enumerate(OPENROUTER_IMAGE_CASES)])
+def test_openrouter_image_request(model, mode, params, refs, body):
+    req = build("openrouter", model, mode, params, refs)
+    assert (req.method, req.url) == ("POST", OPENROUTER_IMAGE_JOBS)
+    assert req.body == body
+    assert req.output_kind == "image"
+    assert "Authorization" not in req.header_dict
+
+
 @pytest.mark.parametrize("model,mode,params,refs,body", OPENROUTER_CASES,
                          ids=[f"{c[0]}-{c[1]}-{i}" for i, c in enumerate(OPENROUTER_CASES)])
 def test_openrouter_request(model, mode, params, refs, body):
@@ -473,7 +535,7 @@ def test_openrouter_request(model, mode, params, refs, body):
 
 def test_openrouter_never_sends_routing_or_data_policy_fields():
     """No provider routing, ZDR or user field: OpenRouter picks the endpoint and the app sends no user data."""
-    for model, mode, params, refs, _ in OPENROUTER_CASES:
+    for model, mode, params, refs, _ in OPENROUTER_CASES + OPENROUTER_IMAGE_CASES:
         body = build("openrouter", model, mode, params, refs).body
         assert not {"provider", "user", "session_id", "callback_url", "previous_job_id"} & set(body)
 
@@ -482,7 +544,7 @@ def test_every_supported_provider_model_mode_has_a_request_case():
     from backend.byok.catalog import CATALOG
 
     covered = ({("kie", c[0], c[1]) for c in KIE_CASES} | {("piapi", c[0], c[1]) for c in PIAPI_CASES}
-               | {("openrouter", c[0], c[1]) for c in OPENROUTER_CASES})
+               | {("openrouter", c[0], c[1]) for c in OPENROUTER_CASES + OPENROUTER_IMAGE_CASES})
     expected = {(o.provider, m.id, s.mode) for m in CATALOG for o in m.offerings for s in o.modes if s.supported}
     assert expected - covered == set()
 

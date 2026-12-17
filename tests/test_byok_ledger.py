@@ -70,7 +70,17 @@ OPENROUTER_VIDEO_IDS = {
     "happywan": "alibaba/happywan",
     "happywan-prime": "alibaba/happywan-prime",
 }
-OPENROUTER_OFFERED = set(OPENROUTER_VIDEO_IDS)
+# OpenRouter ids from GET /api/v1/images/models, read 2026-12-17. GPT Image 2.6 is listed only as
+# separate Flare and Sunburst models there and is not offered until that is decided.
+OPENROUTER_IMAGE_IDS = {
+    "seedream-5-pro": "bytedance-seed/seedream-5-0-pro",
+    "seedream-5-flash": "bytedance-seed/seedream-5-0-flash",
+    "seedream-5-lite": "bytedance-seed/seedream-5-0-lite",
+    "seedream-5.5": "bytedance-seed/seedream-5-5",
+    "minimax-h3-image": "minimax/minimax-h3-image",
+    "nano-banana-3": "google/gemini-nano-banana-3",
+}
+OPENROUTER_OFFERED = set(OPENROUTER_VIDEO_IDS) | set(OPENROUTER_IMAGE_IDS)
 
 
 def test_catalog_has_exactly_the_listed_models_with_names():
@@ -582,3 +592,46 @@ def test_openrouter_unverified_and_unsupported_entries():
     features = {f["id"] for f in ledger.UNSUPPORTED_FEATURES}
     assert {"openrouter_provider_routing", "openrouter_passthrough_options", "openrouter_previous_job",
             "happywan_edit_extend", "remote_cancel"} <= features
+
+
+_SEEDREAM_OR_ASPECTS = ("1:1", "1:2", "2:1", "2:3", "3:2", "3:4", "4:3", "4:5", "5:4", "9:16", "16:9", "9:19.5",
+                        "19.5:9", "9:20", "20:9", "9:21", "21:9", "auto")
+
+
+@pytest.mark.parametrize("model_id,openrouter_id,resolutions,default_res,settings,refs", [
+    ("seedream-5-pro", "bytedance-seed/seedream-5-0-pro", ("1K", "1.5K", "2K"), "1K",
+     ["output_format", "background", "seed"], 14),
+    ("seedream-5-flash", "bytedance-seed/seedream-5-0-flash", ("1K", "1.5K", "2K"), "1K",
+     ["output_format", "background"], 14),
+    ("seedream-5-lite", "bytedance-seed/seedream-5-0-lite", ("2K", "4K"), "2K", ["output_format", "seed"], 14),
+    ("seedream-5.5", "bytedance-seed/seedream-5-5", ("1K", "1.5K", "2K"), "2K", ["output_format", "background"], 10),
+    ("minimax-h3-image", "minimax/minimax-h3-image", ("1K", "2K", "4K"), "2K", ["output_format"], 16),
+    ("nano-banana-3", "google/gemini-nano-banana-3", ("1K", "2K", "4K", "8K"), "1K", ["background"], 14),
+])
+def test_openrouter_image_offerings(model_id, openrouter_id, resolutions, default_res, settings, refs):
+    offering = ledger.get_model(model_id).offering("openrouter")
+    assert [m.mode for m in offering.modes if m.supported] == ["text_to_image", "image_to_image"]
+    for spec in offering.modes:
+        assert spec.ids.model == openrouter_id
+        assert spec.prompt.requirement == "required"
+        assert (spec.resolutions.values, spec.resolutions.default) == (resolutions, default_res)
+        assert [s.key for s in spec.settings] == settings
+    t2i = ledger.get_mode_spec("openrouter", model_id, "text_to_image")
+    i2i = ledger.get_mode_spec("openrouter", model_id, "image_to_image")
+    assert t2i.media == ()
+    assert (i2i.media_limit("image").max_count, i2i.media_limit("image").min_count) == (refs, 1)
+    if model_id.startswith("seedream"):
+        assert t2i.aspect_ratios == i2i.aspect_ratios.__class__(_SEEDREAM_OR_ASPECTS, "1:1")
+        assert i2i.aspect_ratios.default == "auto"
+
+
+def test_openrouter_nano_banana_has_no_auto_aspect_ratio():
+    t2i = ledger.get_mode_spec("openrouter", "nano-banana-3", "text_to_image")
+    i2i = ledger.get_mode_spec("openrouter", "nano-banana-3", "image_to_image")
+    assert "auto" not in t2i.aspect_ratios.values and t2i.aspect_ratios.default == "1:1"
+    assert i2i.aspect_ratios.default is None
+
+
+def test_openrouter_gpt_image_question_is_recorded():
+    entries = [u for u in ledger.UNVERIFIED if u.provider == "openrouter" and "gpt-image-2.6" in u.model]
+    assert entries and any("sunburst" in u.detail.lower() and "flare" in u.detail.lower() for u in entries)
