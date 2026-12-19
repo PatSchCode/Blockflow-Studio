@@ -109,7 +109,8 @@ export function readJobCost(value: unknown): JobCost | null {
 
 /** Why `/api/generation/estimate` has no estimate. `code` is stable:
  * priced_per_token | input_video_billing_unknown | conflicting_sources |
- * no_published_price | auto_duration | not_priceable_request. */
+ * no_published_price | auto_duration | not_priceable_request |
+ * price_list_unavailable (OpenRouter's live price list has not loaded). */
 export interface EstimateUnavailable {
   code: string
   message: string

@@ -413,10 +413,61 @@ describe('one key status per row', () => {
   })
 })
 
-test('lists Kie, then PiAPI, and nothing of the Prompt Writer or tmpfiles', async () => {
+test('lists Kie, PiAPI, then OpenRouter, and nothing of the local servers or tmpfiles', async () => {
   const { container } = setup()
   await card(/^kie$/i)
   const names = screen.getAllByRole('group').map((r) => document.getElementById(r.getAttribute('aria-labelledby') ?? '')?.textContent)
-  expect(names).toEqual(['Kie', 'PiAPI'])
-  expect(container.textContent).not.toMatch(/tmpfiles|openrouter|ollama/i)
+  expect(names).toEqual(['Kie', 'PiAPI', 'OpenRouter'])
+  expect(container.textContent).not.toMatch(/tmpfiles|ollama|lm studio/i)
+})
+
+describe('OpenRouter row: one key for generation and the Prompt Writer', () => {
+  const OR_KEY = 'sk-or-v1-SECRET-0123456789abcdefQRST'
+
+  test('says the key also runs the Prompt Writer, with its sign-up link', async () => {
+    setup()
+    const or = await card(/^openrouter$/i)
+    expect(within(or).getByText('No key')).toBeInTheDocument()
+    expect(within(or).getByText(/also used by the prompt writer/i)).toBeInTheDocument()
+    const link = within(or).getByRole('link', { name: /get an openrouter api key/i })
+    expect(link).toHaveAttribute('href', 'https://openrouter.ai/settings/keys')
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer')
+  })
+
+  test('saving the key refreshes the generation catalog and the Prompt Writer, never shows the key', async () => {
+    const { user, container } = setup()
+    const or = await card(/^openrouter$/i)
+    await user.click(within(or).getByRole('button', { name: /^add key for openrouter$/i }))
+    const input = within(or).getByLabelText('OpenRouter API key')
+    expect(input).toHaveAttribute('type', 'password')
+    await user.type(input, OR_KEY)
+    await user.click(within(or).getByRole('button', { name: /save key/i }))
+
+    await waitFor(() => expect(within(or).getByText('Key saved')).toBeInTheDocument())
+    expect(within(or).getByText('••••QRST')).toBeInTheDocument()
+    expect(backend.keys.get('openrouter_api_key')).toBe(OR_KEY)
+    expect(container.innerHTML).not.toContain(OR_KEY)
+    expect(swrMocks.mutate).toHaveBeenCalledWith('/api/providers/catalog')
+    expect(swrMocks.mutate).toHaveBeenCalledWith('/api/blocks/prompt_writer/providers')
+  })
+
+  test('removing the key refreshes both', async () => {
+    const { user } = setup({ openrouter_api_key: OR_KEY })
+    const or = await card(/^openrouter$/i)
+    await user.click(within(or).getByRole('button', { name: /^remove openrouter key$/i }))
+    await user.click(await screen.findByRole('button', { name: 'Remove key' }))
+    await waitFor(() => expect(within(or).getByText('No key')).toBeInTheDocument())
+    expect(backend.keys.has('openrouter_api_key')).toBe(false)
+    expect(swrMocks.mutate).toHaveBeenCalledWith('/api/providers/catalog')
+    expect(swrMocks.mutate).toHaveBeenCalledWith('/api/blocks/prompt_writer/providers')
+  })
+
+  test('check runs the generation provider check', async () => {
+    const { user } = setup({ openrouter_api_key: OR_KEY })
+    backend.checks.set('openrouter', { ok: true, valid: false, message: 'OpenRouter rejected this API key.' })
+    const or = await card(/^openrouter$/i)
+    await user.click(within(or).getByRole('button', { name: /^check openrouter key$/i }))
+    expect(await within(or).findByText('Invalid')).toBeInTheDocument()
+    expect(backend.calls()).toContain('POST /api/providers/openrouter/validate-key')
+  })
 })

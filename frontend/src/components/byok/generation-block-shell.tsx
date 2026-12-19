@@ -71,7 +71,7 @@ export function GenerationBlockShell({ config, pollIntervalMs, ...props }: Gener
 function SetupGuidance({ catalog }: { catalog: ProviderCatalog }) {
   return (
     <AlertPanel variant="info" title="Add a provider key to generate">
-      <p>BlockFlow uses your own Kie or PiAPI account. Save an API key in Settings; it stays on this computer.</p>
+      <p>BlockFlow uses your own Kie, PiAPI or OpenRouter account. Save an API key in Settings; it stays on this computer.</p>
       <div className="flex flex-wrap items-center gap-2 pt-0.5">
         <Button asChild variant="outline" size="xs">
           <Link href="/settings">Open Settings</Link>

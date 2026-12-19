@@ -9,6 +9,10 @@ generation block shows before a run comes from prices, in this order:
    (``price_sources.py``), when one is configured and newer than the bundled copy;
 3. ``bundled``: ``prices/prices.json`` shipped with the app.
 
+OpenRouter publishes its prices itself: for provider ``openrouter`` layers 2
+and 3 are replaced by its live price list (``prices_openrouter.py``),
+reported as ``ledger``.
+
 Where no layer lists a price for the request, ``estimate_cost`` returns
 ``None`` (no estimate is better than a wrong one). The provider's actual
 charge is reported after the run (``job.cost``) and is authoritative.
@@ -120,6 +124,16 @@ class _Ctx:
             self._ledger = ledger_provider()
         return self._ledger
 
+    def ledger_for(self, provider: str) -> tuple[price_ledger.Ledger, str] | None:
+        """The price list for ``provider``: OpenRouter's own live list (None
+        before it has loaded), else the ledger."""
+        if provider != "openrouter":
+            return self.ledger()
+        from backend.byok import prices_openrouter
+
+        live = prices_openrouter.active()
+        return (live, "ledger") if live is not None else None
+
     def find(self, key: PriceKey) -> Rate | None:
         """The price for ``key`` or None. Optional components (surcharges) use
         this, also in record-only mode, so they count only where a price exists."""
@@ -129,7 +143,10 @@ class _Ctx:
                 return Rate(key, float(obs.amount), "observed",
                             f"Observed from your own {obs.samples} run{'s' if obs.samples != 1 else ''}",
                             obs.observed_at[:10], obs.observed_at)
-        led, layer = self.ledger()
+        found = self.ledger_for(key[0])
+        if found is None:
+            return None
+        led, layer = found
         entry = led.find(*key)
         if entry is None:
             return None
@@ -392,12 +409,22 @@ def _piapi(ctx: _Ctx, req: _Request) -> dict[str, Any]:
     raise _Unpriceable("missing", key=("piapi", ids.task_type or ids.model, "usd_per_image", None, None))
 
 
+def _openrouter(ctx: _Ctx, req: _Request) -> dict[str, Any]:
+    """Prices from OpenRouter's live list (``prices_openrouter.py``): per second
+    per resolution, input-video seconds at their own rate; or per image."""
+    model = req.spec.ids.model
+    if req.spec.mode in ("text_to_image", "image_to_image"):
+        return _image(ctx, "openrouter", model, req, req.resolution)
+    return _video(ctx, "openrouter", model, req, "split", video_variant="input_video_seconds")
+
+
 AFTER_RUN = "The actual charge will be shown after the run."
 MESSAGES = {
     "auto_duration": "The length is set to auto, so the cost depends on how long the result is.",
     "input_video_billing_unknown": "{p} lists no rule for how input-video seconds are billed on this model.",
     "no_published_price": "{p} has not published a price for this model or setting.",
     "not_priceable_request": "This request cannot be priced yet. Check the model, mode and settings.",
+    "price_list_unavailable": "OpenRouter's price list has not been loaded yet; try again in a moment.",
 }
 
 
@@ -416,12 +443,14 @@ def _run(ctx: _Ctx, provider: str, model_id: str, mode: str, params: Mapping[str
             raise _Unpriceable()
         settings = params.get("settings") or {}
         spec = ledger.get_mode_spec(provider, model_id, mode, settings if isinstance(settings, Mapping) else {})
-        if spec is None or not spec.supported or spec.ids is None or provider not in ("kie", "piapi"):
+        if spec is None or not spec.supported or spec.ids is None or provider not in ("kie", "piapi", "openrouter"):
             raise _Unpriceable()
         if ctx.video_lengths is not None:  # after validation: for the price only
             refs = [replace(r, duration_s=s) if r.kind == "video" else r
                     for r, s in zip(refs, ctx.video_lengths, strict=True)]
         req = _Request(spec, ledger.effective_params(spec, params), refs)
+        if provider == "openrouter":
+            return _openrouter(ctx, req)
         return _kie(ctx, req) if provider == "kie" else _piapi(ctx, req)
     except (TypeError, ValueError, KeyError, AttributeError):
         raise _Unpriceable() from None
@@ -432,9 +461,11 @@ def _unavailable(ctx: _Ctx, provider: str, exc: _Unpriceable) -> dict[str, str]:
     code, message = exc.code, exc.message
     if code == "missing":
         _, model, _, _, variant = exc.key
-        led, _ = ctx.ledger()
-        note = led.note(provider, model, variant)
-        if note is not None:
+        found = ctx.ledger_for(provider)
+        note = found[0].note(provider, model, variant) if found is not None else None
+        if found is None:
+            code, message = "price_list_unavailable", MESSAGES["price_list_unavailable"]
+        elif note is not None:
             code, message = note.code, note.message
         elif exc.message == "rule_unknown":
             code, message = "input_video_billing_unknown", MESSAGES["input_video_billing_unknown"]
@@ -453,7 +484,7 @@ def explain_cost(provider: str, model_id: str, mode: str, params: Mapping[str, A
     no estimate. Codes: priced_per_token, input_video_billing_unknown,
     conflicting_sources, no_published_price (from the ledger's not-priceable
     notes or a missing row); auto_duration and not_priceable_request (from the
-    request). The message ends with ``AFTER_RUN``. ``price_list`` prices
+    request); price_list_unavailable (OpenRouter's live list has not loaded). The message ends with ``AFTER_RUN``. ``price_list`` prices
     against that ledger only (no learned prices), e.g. for the coverage docs.
     ``video_lengths``: see ``estimate_response``."""
     ctx = _Ctx(use_observed=use_observed and price_list is None, video_lengths=video_lengths)

@@ -1499,3 +1499,178 @@ def test_kie_upload_refusal_leads_with_the_reason_without_a_storage_hint(env):
     assert final["error"]["kind"] == "validation"
     assert final["error"]["message"] == ("Kie: File exceeds the upload limit. Adjust the settings or references, "
                                          "then run again.")
+
+
+# ================================================================== OpenRouter (real adapter, fake transport)
+
+OR_KEY = "sk-or-v1-SERVICE-SECRET-0123456789"
+OR_JOB = "gen-vid-1789480874-Ab3dEf9hIjKlMnOpQrSt"
+OR_SIGNED = "https://openrouter.ai/api/v1/videos/media/tok-abc"
+
+
+def _or_job(status, **fields):
+    return {"id": OR_JOB, "polling_url": f"https://openrouter.ai/api/v1/videos/{OR_JOB}", "status": status, **fields}
+
+
+def _or_payload(**overrides):
+    payload = {"provider": "openrouter", "model": "seedance-2-fast", "mode": "text_to_video",
+               "params": {"prompt": "a fox", "resolution": "480p", "duration": 4}}
+    payload.update(overrides)
+    return payload
+
+
+@pytest.fixture
+def openrouter_env(env):
+    settings_store.set_credential("openrouter_api_key", OR_KEY)
+    return env
+
+
+def test_openrouter_video_happy_path_downloads_the_signed_url(openrouter_env):
+    env = openrouter_env
+    transport = FakeTransport(
+        HttpResponse(202, json.dumps(_or_job("pending", status_detail="queued_at_provider")).encode()),
+        _or_job("in_progress", status_detail="generating", progress=50),
+        _or_job("completed", urls=[OR_SIGNED], unsigned_urls=[f"https://openrouter.ai/api/v1/videos/{OR_JOB}/content"],
+                usage={"cost": 0.18, "is_byok": False}),
+    )
+    env.use_transport("openrouter", transport)
+    env.downloads.files[OR_SIGNED] = ("video/mp4", b"OR-MP4")
+
+    final = finish(service.submit_generation(_or_payload()))
+
+    assert final["status"] == "COMPLETED", final
+    assert final["remote_job_id"] == OR_JOB
+    assert final["cost"] == {"amount": 0.18, "unit": "usd", "usd_equivalent": 0.18}
+    [out] = final["outputs"]
+    assert out["url"] == OR_SIGNED and out["local_url"].endswith(".mp4")
+    assert (env.out / "byok" / out["local_url"].rsplit("/", 1)[1]).read_bytes() == b"OR-MP4"
+    # The output is fetched without the key: only the signed link is downloaded.
+    assert env.downloads.calls == [OR_SIGNED]
+    assert [c["method"] for c in transport.calls] == ["POST", "GET", "GET"]
+    assert json.loads(transport.calls[0]["body"]) == {
+        "model": "bytedance/seedance-2.0-fast", "prompt": "a fox", "duration": 4, "resolution": "480p",
+        "aspect_ratio": "16:9", "generate_audio": True}
+    assert OR_KEY not in json.dumps(final)
+
+
+def test_openrouter_missing_key_is_reported(env):
+    with pytest.raises(service.GenerationError) as exc:
+        service.submit_generation(_or_payload())
+    assert exc.value.kind == "auth" and "OpenRouter" in str(exc.value)
+
+
+def test_openrouter_cancel_during_polling_sends_no_cancel_and_warns_about_billing(openrouter_env):
+    """OpenRouter has no cancel endpoint: the job stops locally; the video may still finish and bill."""
+    env = openrouter_env
+
+    def running_then_cancel():
+        _cancel_latest(env)
+        return HttpResponse(200, json.dumps(_or_job("in_progress")).encode())
+
+    class CancellingTransport(FakeTransport):
+        def __call__(self, method, url, headers, body, timeout):
+            if method == "GET":
+                self.calls.append({"method": method, "url": url, "headers": dict(headers), "body": body})
+                return running_then_cancel()
+            return super().__call__(method, url, headers, body, timeout)
+
+    transport = CancellingTransport(HttpResponse(202, json.dumps(_or_job("pending")).encode()))
+    env.use_transport("openrouter", transport)
+    final = finish(service.submit_generation(_or_payload()))
+    assert final["status"] == "CANCELLED"
+    assert final["remote_job_id"] == OR_JOB
+    assert [c["method"] for c in transport.calls] == ["POST", "GET"]
+    msg = final["message"].lower()
+    assert "may still" in msg and "bill" in msg
+    assert env.downloads.calls == []
+
+
+def test_openrouter_zdr_refusal_fails_the_job_with_the_reason(openrouter_env):
+    env = openrouter_env
+    body = {"error": {"code": 400, "message": "Video generation is not eligible for Zero Data Retention (ZDR)"}}
+    env.use_transport("openrouter", FakeTransport(HttpResponse(400, json.dumps(body).encode())))
+    final = finish(service.submit_generation(_or_payload()))
+    assert final["status"] == "FAILED"
+    assert final["error"]["kind"] == "unsupported"
+    assert "Zero Data Retention" in final["error"]["message"]
+    assert final["remote_job_id"] is None
+
+
+def test_openrouter_completed_without_signed_url_fails_after_retries_and_keeps_cost(openrouter_env):
+    env = openrouter_env
+    keyed_only = _or_job("completed", unsigned_urls=[f"https://openrouter.ai/api/v1/videos/{OR_JOB}/content"],
+                         usage={"cost": 0.4})
+    transport = FakeTransport(HttpResponse(202, json.dumps(_or_job("pending")).encode()),
+                              *[keyed_only] * service.MAX_POLL_ERRORS)
+    env.use_transport("openrouter", transport)
+    final = finish(service.submit_generation(_or_payload()))
+    assert final["status"] == "FAILED"
+    assert final["cost"]["amount"] == 0.4
+    assert OR_JOB in final["error"]["message"]
+    assert env.downloads.calls == []
+    assert len(transport.calls) == 1 + service.MAX_POLL_ERRORS
+
+
+def _or_i2v(local):
+    return _or_payload(mode="image_to_video",
+                       references=[{"kind": "image", "local": local, "role": "first_frame"}])
+
+
+@pytest.mark.parametrize("mode", [None, "local_only"])
+def test_openrouter_local_reference_without_public_links_is_refused_before_submit(openrouter_env, mode):
+    env = openrouter_env
+    if mode:
+        settings_store.set_app_pref("asset_storage_mode", mode)
+    (env.out / "frame.png").write_bytes(b"PNG")
+    transport = FakeTransport()
+    env.use_transport("openrouter", transport)
+    fallback = Recorder()
+    env.monkeypatch.setattr(service, "fallback_uploader", fallback)
+    final = finish(service.submit_generation(_or_i2v("/outputs/frame.png")))
+    assert final["status"] == "FAILED", final
+    assert final["error"]["kind"] == "unsupported"
+    assert transport.calls == [] and fallback.calls == []
+    msg = final["error"]["message"]
+    assert "frame.png" in msg and '"Use a temporary public link"' in msg
+
+
+def test_openrouter_local_reference_uses_the_public_link_when_allowed(openrouter_env):
+    env = openrouter_env
+    settings_store.set_app_pref("asset_storage_mode", "tmpfiles")
+    (env.out / "frame.png").write_bytes(b"PNG")
+    transport = FakeTransport(HttpResponse(202, json.dumps(_or_job("pending")).encode()),
+                              _or_job("completed", urls=[OR_SIGNED]))
+    env.use_transport("openrouter", transport)
+    env.downloads.files[OR_SIGNED] = ("video/mp4", b"V")
+    fallback = Recorder()
+    env.monkeypatch.setattr(service, "fallback_uploader", fallback)
+    final = finish(service.submit_generation(_or_i2v("/outputs/frame.png")))
+    assert final["status"] == "COMPLETED", final
+    assert fallback.calls == [(env.out / "frame.png").resolve()]
+    assert json.loads(transport.calls[0]["body"])["frame_images"] == [
+        {"type": "image_url", "image_url": {"url": "https://tmpfiles.test/dl/9/ref"}, "frame_type": "first_frame"}]
+
+
+OR_IMG_JOB = "gen-img-1789480874-Ab3dEf9hIjKlMnOpQrSt"
+OR_IMG_SIGNED = "https://openrouter.ai/api/v1/images/media/tok-img"
+
+
+def test_openrouter_image_job_happy_path(openrouter_env):
+    env = openrouter_env
+    polling = f"https://openrouter.ai/api/v1/images/jobs/{OR_IMG_JOB}"
+    transport = FakeTransport(
+        HttpResponse(202, json.dumps({"id": OR_IMG_JOB, "polling_url": polling, "status": "pending"}).encode()),
+        {"id": OR_IMG_JOB, "polling_url": polling, "status": "completed", "urls": [OR_IMG_SIGNED],
+         "usage": {"cost": 0.04}},
+    )
+    env.use_transport("openrouter", transport)
+    env.downloads.files[OR_IMG_SIGNED] = ("image/png", b"PNG-BYTES")
+    final = finish(service.submit_generation(
+        {"provider": "openrouter", "model": "seedream-5.5", "mode": "text_to_image", "params": {"prompt": "a fox"}}))
+    assert final["status"] == "COMPLETED", final
+    assert final["cost"]["amount"] == 0.04
+    [out] = final["outputs"]
+    assert out["kind"] == "image" and out["url"] == OR_IMG_SIGNED
+    assert env.downloads.calls == [OR_IMG_SIGNED]
+    assert transport.calls[0]["url"] == "https://openrouter.ai/api/v1/images/jobs"
+    assert transport.calls[1]["url"] == polling

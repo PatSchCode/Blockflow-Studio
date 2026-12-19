@@ -1,11 +1,14 @@
 'use client'
 
+import { refreshWriterProviders } from '@/lib/prompt-writer/api'
+
 import { ProviderKeyRow } from './provider-key-row'
 import { PROVIDER_KEY_SPECS } from './provider-keys'
 import { SettingsLoadError, SettingsPanel, SettingsSection } from './settings-ui'
 import { useCredentials } from './use-credentials'
 
-/** Settings → API keys: the Kie and PiAPI keys that run generations. */
+/** Settings → API keys: the Kie, PiAPI and OpenRouter keys that run generations
+ * (the OpenRouter key also runs the Prompt Writer, and is entered only here). */
 export function ApiKeysSection() {
   const { resource: load, retry, update } = useCredentials()
   return (
@@ -23,6 +26,8 @@ export function ApiKeysSection() {
               status={load.kind === 'ready' ? load.data[spec.credential] : null}
               label={spec.label}
               provider={spec.provider}
+              note={spec.note}
+              onKeyChange={spec.promptWriter ? refreshWriterProviders : undefined}
               onStatusChange={update}
             />
           ))}

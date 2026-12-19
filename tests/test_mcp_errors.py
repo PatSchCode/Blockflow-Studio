@@ -139,7 +139,7 @@ def test_estimate_cost_adds_nothing_to_an_estimate_or_when_the_check_fails(submi
 
 def test_get_model_says_what_is_available(submits):
     not_offered = get_model("wan-3.0-prime", "piapi", "image_to_video")["error"]
-    assert not_offered["kind"] == "unknown_provider" and not_offered["available"] == ["kie"]
+    assert not_offered["kind"] == "unknown_provider" and not_offered["available"] == ["kie", "openrouter"]
     assert "not offered by 'piapi'" in not_offered["message"] and "kie" in not_offered["message"]
     assert "kie" in get_model("wan-3.0-prime", "fal", "image_to_video")["error"]["message"]
     wrong_mode = get_model("wan-3.0-prime", "kie", "text_to_image")["error"]

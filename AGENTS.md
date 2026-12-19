@@ -21,7 +21,7 @@ bugs, and report them (see [Beta status](#beta-status)).
 | Ports | frontend `47300`, backend `47301`; override with `FRONTEND_PORT` / `BACKEND_PORT`. Both listen on `127.0.0.1`; `BLOCKFLOW_ALLOWED_ORIGINS` (environment or the repository `.env`) or a stored `allowed_origins` preference with at least one origin makes both listen on every IPv4 address, for use from another device (the backend too: uploads, character files, Video FX and the updater call its port directly, `lib/backend-url.ts`). Example: `BLOCKFLOW_ALLOWED_ORIGINS=http://192.168.1.20:47300 uv run app.py`. Anyone on the same network can then open the app and see generated files; the backend accepts changes only from the listed origins. Decided at each start of either server (a restart applies a change) by `frontend_host` in `backend/app_update/launcher_protocol.py`, which reads that one preference read-only |
 | User data | settings database (keys), jobs, runs, flows. Default: macOS `~/Library/Application Support/BlockFlow Studio`, Windows `%LOCALAPPDATA%\BlockFlow Studio`, Linux `$XDG_DATA_HOME/blockflow-studio` or `~/.local/share/blockflow-studio`. `BLOCKFLOW_DATA_DIR` (or `BLOCKFLOW_HOME`) overrides it. |
 | Output folder | `<user data>/output` unless the user chose another in the Welcome dialog or in Settings, then Files & history |
-| Providers | Kie and PiAPI, described by the capability ledger in `backend/byok/` |
+| Providers | Kie, PiAPI and OpenRouter (its offerings are in `backend/byok/catalog_openrouter.py`), described by the capability ledger in `backend/byok/` |
 | Remote ComfyUI | Labelled workflows on the user's own RunPod pod, through its proxy address (`backend/remote_comfyui/`). It is separate from the ledger: no API key, cost estimate, budget or pod control. MCP runs one only with the user's yes (`blockflow_mcp/tools_comfyui.py`). The pod bills until the user stops it on RunPod |
 | Repository | `Hearmeman24/Blockflow-Studio` (also in `package.json` and `backend/app_update/settings.py`; `tests/test_repo_identity.py` keeps them in step) |
 
@@ -59,7 +59,7 @@ needs their explicit yes.
    SIGTERM or SIGHUP stops both servers and exits 0, even with a page open: a
    server that has not exited 5 seconds later is killed with its process group.
 3. **The user enters their key.** Tell the user to open
-   <http://localhost:47300> and enter a Kie and/or PiAPI key in the Welcome
+   <http://localhost:47300> and enter a Kie, PiAPI and/or OpenRouter key in the Welcome
    dialog, or later in **Settings, then API keys**. Never ask for a key in chat,
    never read it, and never put it in a file, environment variable or command.
    If the user pastes a key into the chat anyway, do not use it: ask them to
@@ -450,8 +450,15 @@ app deliberately does not offer in `UNSUPPORTED_FEATURES`.
 - Kie (`backend/byok/providers/kie.py`): the `FAMILIES` table maps a model
   prefix to its reference and resolution fields; special fields go in
   `_build_input`. PiAPI (`backend/byok/providers/piapi.py`): `BUILDERS` maps
-  the model string to a builder returning `(task_type, input, config)`. A model
-  with no mapping fails with `unsupported` rather than sending a guess.
+  the model string to a builder returning `(task_type, input, config)`.
+  OpenRouter (`backend/byok/providers/openrouter.py`): one `/api/v1/videos`
+  body for every video model and one `/api/v1/images/jobs` body for every
+  image model (image jobs always answer with signed URLs, never base64); its offerings live in
+  `backend/byok/catalog_openrouter.py`, which `catalog.py` applies in one line,
+  so upstream changes to `catalog.py` merge cleanly. It has no upload (local
+  references need the temporary public link) and downloads only the signed
+  `urls`, never with the key. A model with no mapping fails with `unsupported`
+  rather than sending a guess.
 - Update the expected-model lists in `tests/test_byok_ledger.py`, limits in
   `tests/test_byok_validation.py` and exact bodies in
   `tests/test_byok_requests.py`.
@@ -471,8 +478,13 @@ app deliberately does not offer in `UNSUPPORTED_FEATURES`.
 gets an estimate only after that repository maps its price rows (or records a
 `not_priceable` note); then run `uv run python scripts/sync_price_ledger.py`
 here (`--check` exits 1 when the bundled copy is behind). A new billing scheme
-needs `pricing.py` changes and tests in `tests/test_byok_pricing.py`. The
-provider's charge after a run (`job.cost`) is authoritative; estimates are
+needs `pricing.py` changes and tests in `tests/test_byok_pricing.py`.
+OpenRouter is the exception: its prices are read live from its public model
+lists (`GET /api/v1/videos/models`, `GET /api/v1/images/models/{id}/endpoints`,
+no key) at most once a day by `backend/byok/prices_openrouter.py`, which keeps
+only what can be added up before a run (per second per resolution, per image)
+and notes why the rest has no estimate (`tests/test_byok_prices_openrouter.py`).
+The provider's charge after a run (`job.cost`) is authoritative; estimates are
 estimates.
 
 ## Code patterns

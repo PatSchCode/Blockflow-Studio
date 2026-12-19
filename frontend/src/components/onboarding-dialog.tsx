@@ -69,13 +69,13 @@ function checkKeysInBackground(providers: KeyProvider[]) {
   }
 }
 
-/** First-start dialog: explains BYOK, collects a Kie and/or PiAPI key and
+/** First-start dialog: explains BYOK, collects a Kie, PiAPI and/or OpenRouter key and
  * the output folder (pre-filled with the folder in use). */
 export function OnboardingDialog({ open, onFinished }: Props) {
-  const ids = { kie: useId(), piapi: useId() }
+  const ids = { kie: useId(), piapi: useId(), openrouter: useId() }
   const folderId = useId()
   const folderHelpId = useId()
-  const [values, setValues] = useState<Record<KeyProvider, string>>({ kie: '', piapi: '' })
+  const [values, setValues] = useState<Record<KeyProvider, string>>({ kie: '', piapi: '', openrouter: '' })
   const [phase, setPhase] = useState<Phase>({ kind: 'idle', error: null })
   const [statusText, setStatusText] = useState('')
   const [stored, setStored] = useState<Stored>({ keys: {} })
@@ -160,7 +160,7 @@ export function OnboardingDialog({ open, onFinished }: Props) {
       setPhase({ kind: 'idle', error: `Could not finish setup: ${errorMessage(err)}` })
       return
     }
-    toast.info('You can add your Kie or PiAPI key later in Settings → API keys.')
+    toast.info('You can add your Kie, PiAPI or OpenRouter key later in Settings → API keys.')
     setPhase({ kind: 'idle', error: null })
     onFinished()
   }
@@ -179,8 +179,8 @@ export function OnboardingDialog({ open, onFinished }: Props) {
           <DialogHeader>
             <DialogTitle>Welcome to BlockFlow</DialogTitle>
             <DialogDescription>
-              You bring your own Kie or PiAPI key; you pay the provider directly. Either key is enough to
-              start, and keys are stored only on the computer running BlockFlow.
+              You bring your own Kie, PiAPI or OpenRouter key; you pay the provider directly. Any one key is
+              enough to start, and keys are stored only on the computer running BlockFlow.
             </DialogDescription>
           </DialogHeader>
 

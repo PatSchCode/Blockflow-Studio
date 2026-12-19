@@ -158,6 +158,6 @@ def test_piapi_submit_with_a_non_terminal_or_unknown_status_polls_later(raw):
 
 def test_undocumented_task_statuses_are_recorded_as_unverified():
     entries = [u for u in UNVERIFIED if u.field == "task status"]
-    assert {u.provider for u in entries} == {"kie", "piapi"}
+    assert {u.provider for u in entries} == {"kie", "piapi", "openrouter"}
     for entry in entries:
         assert "unknown" in entry.detail.lower()

@@ -69,7 +69,8 @@ def test_list_models_compact_view_and_availability(backend):
     result = list_models()
     assert result["ok"] is True
     assert result["providers"] == {"kie": {"name": "Kie", "key_saved": True},
-                                   "piapi": {"name": "PiAPI", "key_saved": False}}
+                                   "piapi": {"name": "PiAPI", "key_saved": False},
+                                   "openrouter": {"name": "OpenRouter", "key_saved": False}}
     seedance = next(m for m in result["models"] if m["id"] == "seedance-2")
     assert seedance["kind"] == "video" and seedance["nsfw"] is False and seedance["name"] == "Seedance 2"
     assert seedance["fast"] is False

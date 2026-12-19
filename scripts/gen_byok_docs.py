@@ -385,12 +385,19 @@ def _coverage_specs(model, provider):
             yield spec, {}, ""
 
 
+def priced_providers(ledger: price_ledger.Ledger) -> tuple[str, ...]:
+    """The providers the price ledger has rows or notes for, in PROVIDERS order."""
+    covered = {e.provider for e in ledger.entries} | {n.provider for n in ledger.notes}
+    return tuple(p for p in PROVIDERS if p in covered)
+
+
 def coverage_rows(ledger: price_ledger.Ledger) -> list[dict]:
     """One row per model x provider x mode (x variant): priced cases and the
-    reason code for every case without an estimate."""
+    reason code for every case without an estimate. Providers without any
+    price in the ledger are left out (``render_coverage`` names them)."""
     rows = []
     for model in CATALOG:
-        for provider in PROVIDERS:
+        for provider in priced_providers(ledger):
             for spec, variant_settings, variant_label in _coverage_specs(model, provider):
                 priced, missing = [], {}
                 for label, params, refs in _coverage_cases(spec):
@@ -433,6 +440,14 @@ def render_coverage() -> str:
         out.append("")
         for code in sorted(reasons):
             out.append(f"- `{code}`: {reasons[code]}")
+        out.append("")
+    unpriced = [p for p in PROVIDERS if p not in priced_providers(ledger)]
+    if unpriced:
+        out.append("## Providers without prices")
+        out.append("")
+        for provider in unpriced:
+            out.append(f"- {PROVIDER_NAMES[provider]}: no prices in the price ledger yet; no estimate, the "
+                       "provider's charge is shown after the run.")
         out.append("")
     out.append("## Every model")
     out.append("")

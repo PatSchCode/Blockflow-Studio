@@ -94,7 +94,7 @@ describe('readinessRefusal: the execute guard, with the exact texts', () => {
   it.each([
     [input(null, 'kie', 'seedance-2'), 'The provider catalog has not loaded yet. Wait a moment and run again.'],
     [{ ...input(null, 'kie', 'seedance-2'), load: { status: 'error', error: new Error('x') } as const }, 'The provider catalog has not loaded yet. Wait a moment and run again.'],
-    [input(CATALOG_NONE, 'kie', 'seedance-2'), 'Add a Kie or PiAPI API key in Settings to run this block.'],
+    [input(CATALOG_NONE, 'kie', 'seedance-2'), 'Add a Kie, PiAPI or OpenRouter API key in Settings to run this block.'],
     [input(CATALOG_BOTH, 'kie', null), 'Choose a model for Text to Video.'],
     [input(CATALOG_BOTH, 'piapi', 'wan-3.0'), 'Not offered by PiAPI'],
     [input(CATALOG_KIE, 'piapi', 'seedance-2'), 'Requires a PiAPI API key'],

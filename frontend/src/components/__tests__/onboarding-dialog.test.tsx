@@ -35,6 +35,7 @@ function setup(configure?: (b: FakeBackend) => void) {
     dialog,
     kieInput: () => within(dialog).getByLabelText(/^kie api key$/i),
     piapiInput: () => within(dialog).getByLabelText(/^piapi api key$/i),
+    openRouterInput: () => within(dialog).getByLabelText(/^openrouter api key$/i),
     save: () => within(dialog).getByRole('button', { name: /save and continue/i }),
     skip: () => within(dialog).getByRole('button', { name: /skip for now/i }),
     folderInput: () => within(dialog).getByLabelText(/^output folder$/i),
@@ -58,14 +59,15 @@ afterEach(() => {
 })
 
 describe('OnboardingDialog content', () => {
-  test('explains BYOK and offers two labelled password inputs', () => {
-    const { dialog, kieInput, piapiInput, save, skip } = setup()
+  test('explains BYOK and offers three labelled password inputs', () => {
+    const { dialog, kieInput, piapiInput, openRouterInput, save, skip } = setup()
 
     expect(within(dialog).getByRole('heading', { name: /welcome to blockflow/i })).toBeInTheDocument()
-    expect(dialog).toHaveTextContent(/you bring your own kie or piapi key; you pay the provider directly/i)
-    expect(dialog).toHaveTextContent(/either key is enough/i)
+    expect(dialog).toHaveTextContent(/you bring your own kie, piapi or openrouter key; you pay the provider directly/i)
+    expect(dialog).toHaveTextContent(/any one key is enough/i)
     expect(kieInput()).toHaveAttribute('type', 'password')
     expect(piapiInput()).toHaveAttribute('type', 'password')
+    expect(openRouterInput()).toHaveAttribute('type', 'password')
     expect(save()).toBeDisabled()
     expect(skip()).toBeEnabled()
     expect(dialog.textContent).not.toMatch(/runpod|serverless|comfy|topaz/i)

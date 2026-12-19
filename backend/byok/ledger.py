@@ -91,7 +91,7 @@ def _provider_status(model: ModelEntry, provider: str, configured: set[str]) -> 
     if not offered:
         reason = offering.reason if offering and offering.reason else f"Not offered by {name}"
     elif not is_configured:
-        reason = f"Requires a {name} API key"
+        reason = f"Requires {'an' if name[:1] in 'AEIOU' else 'a'} {name} API key"
     else:
         reason = None
     modes: dict[str, Any] = {}

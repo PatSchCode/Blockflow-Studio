@@ -188,11 +188,11 @@ def _by_provider(result):
 def test_unconfigured_providers_are_reported_without_a_call(env):
     transports, _ = env
     result = _by_provider(balances.get_balances())
-    assert set(result) == {"kie", "piapi"}
+    assert set(result) == {"kie", "piapi", "openrouter"}
     for provider, entry in result.items():
         assert entry["configured"] is False
         assert entry["status"] == "not_configured"
-        assert entry["label"] in ("Kie", "PiAPI")
+        assert entry["label"] in ("Kie", "PiAPI", "OpenRouter")
         assert "amount" not in entry
     assert transports["kie"].calls == [] and transports["piapi"].calls == []
 
@@ -330,7 +330,8 @@ def test_balances_route_shape_and_no_key_in_output(client, caplog):
     body = res.json()
     assert body["ok"] is True
     entries = _by_provider(body["balances"])
-    assert [b["provider"] for b in body["balances"]] == ["kie", "piapi"]
+    assert [b["provider"] for b in body["balances"]] == ["kie", "piapi", "openrouter"]
+    assert entries["openrouter"]["status"] == "not_configured"
     assert entries["piapi"] == {"provider": "piapi", "label": "PiAPI", "configured": True, "status": "ok",
                                 "amount": 7.5, "unit": "usd", "usd_equivalent": 7.5,
                                 "fetched_at": entries["piapi"]["fetched_at"]}

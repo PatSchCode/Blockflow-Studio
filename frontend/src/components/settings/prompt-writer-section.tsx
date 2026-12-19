@@ -1,14 +1,16 @@
 'use client'
 
-import { checkOpenRouterKey, refreshWriterProviders } from '@/lib/prompt-writer/api'
+import Link from 'next/link'
+
+import { SETTINGS_KEYS_HREF } from '@/components/credits-panel'
 
 import { CustomServer } from './custom-server'
 import { LocalServers } from './local-servers'
-import { ProviderKeyRow } from './provider-key-row'
-import { SettingsLoadError, SettingsPanel, SettingsSection } from './settings-ui'
+import { SettingsHelp, SettingsLoadError, SettingsSection } from './settings-ui'
 import { useCredentials } from './use-credentials'
 
-/** Settings → Prompt Writer: the OpenRouter key, the local LLM servers and the custom server. */
+/** Settings → Prompt Writer: the local LLM servers and the custom server. The
+ * OpenRouter key is entered once, in API keys, and runs generation too. */
 export function PromptWriterSection() {
   const { resource: load, retry, update } = useCredentials()
   return (
@@ -16,18 +18,12 @@ export function PromptWriterSection() {
       title="Prompt Writer"
       help="Connect an LLM to turn short ideas into full prompts. You don't need one to generate."
     >
-      {load.kind === 'error' ? (
+      <SettingsHelp>
+        OpenRouter uses the OpenRouter key from{' '}
+        <Link href={SETTINGS_KEYS_HREF} className="text-link hover:underline">API keys</Link>.
+      </SettingsHelp>
+      {load.kind === 'error' && (
         <SettingsLoadError title="Could not load the API keys" message={load.message} onRetry={retry} />
-      ) : (
-        <SettingsPanel loading={load.kind === 'loading' && 'Loading the OpenRouter key…'}>
-          <ProviderKeyRow
-            status={load.kind === 'ready' ? load.data.openrouter_api_key : null}
-            label="OpenRouter"
-            checkKey={checkOpenRouterKey}
-            onKeyChange={refreshWriterProviders}
-            onStatusChange={update}
-          />
-        </SettingsPanel>
       )}
       <LocalServers />
       <CustomServer

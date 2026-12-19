@@ -15,7 +15,7 @@ function TextToVideoBlock(props: BlockComponentProps) {
 export const blockDef: BlockDef = {
   type: 'textToVideo',
   label: 'Text to Video',
-  description: 'Generate a video from a prompt with your Kie or PiAPI key.',
+  description: 'Generate a video from a prompt with your Kie, PiAPI or OpenRouter key.',
   size: 'lg',
   role: 'video',
   canStart: true,

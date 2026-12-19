@@ -44,6 +44,8 @@ interface Props {
   title?: string
   /** Shown under the key field instead of the line about paying the provider. */
   keyHelp?: ReactNode
+  /** One line shown with the sign-up link, whether or not a key is saved. */
+  note?: ReactNode
   /** Set for Kie and PiAPI: enables "Check" and the sign-up link. */
   provider?: KeyProvider
   /** A key check for a credential that is not a generation provider (OpenRouter). */
@@ -82,6 +84,7 @@ export function ProviderKeyRow({ status, ...props }: Props) {
       details={(
         <>
           <Skeleton className="h-5 w-32" />
+          {props.note && <SettingsHelp>{props.note}</SettingsHelp>}
           {props.provider && <ProviderSignUpLink provider={props.provider} />}
         </>
       )}
@@ -91,7 +94,7 @@ export function ProviderKeyRow({ status, ...props }: Props) {
 }
 
 function LoadedKeyRow({
-  status, label, title = label, keyHelp, provider, checkKey, onKeyChange, onStatusChange,
+  status, label, title = label, keyHelp, note, provider, checkKey, onKeyChange, onStatusChange,
 }: Props & { status: CredentialStatus }) {
   const runCheck = checkKey ?? (provider ? () => validateProviderKey(provider) : undefined)
   const inputId = useId()
@@ -192,7 +195,12 @@ function LoadedKeyRow({
       help={status.configured ? (
         <>Key saved <span className="font-mono text-foreground">{maskedKey(status.last4)}</span></>
       ) : 'No key'}
-      details={provider && <ProviderSignUpLink provider={provider} />}
+      details={(note || provider) && (
+        <>
+          {note && <SettingsHelp>{note}</SettingsHelp>}
+          {provider && <ProviderSignUpLink provider={provider} />}
+        </>
+      )}
       control={!formOpen && (
         <>
           {status.configured && runCheck && (

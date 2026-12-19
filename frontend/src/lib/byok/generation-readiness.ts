@@ -63,7 +63,7 @@ export function readinessRefusal(r: Readiness, names: { mode: string; where: str
     case 'catalog_error':
       return 'The provider catalog has not loaded yet. Wait a moment and run again.'
     case 'no_keys':
-      return 'Add a Kie or PiAPI API key in Settings to run this block.'
+      return 'Add a Kie, PiAPI or OpenRouter API key in Settings to run this block.'
     case 'no_model':
       return r.reason ?? `Choose a model for ${names.mode}.`
     case 'unavailable':

@@ -2,16 +2,27 @@ import { ExternalLink } from '@/components/external-link'
 import { PROVIDER_REFERRALS } from '@/lib/provider-referrals'
 import type { CredentialName, KeyProvider } from '@/lib/settings/client'
 
-/** Display metadata for the two BYOK providers, shared by Settings and onboarding. */
+/** Display metadata for the BYOK providers, shared by Settings and onboarding. */
 export type ProviderKeySpec = {
   provider: KeyProvider
   credential: CredentialName
   label: string
+  /** One line under the row's status, for a key that does more than generate. */
+  note?: string
+  /** The key also runs the Prompt Writer: refresh its providers when it changes. */
+  promptWriter?: boolean
 }
 
 export const PROVIDER_KEY_SPECS: readonly ProviderKeySpec[] = [
   { provider: 'kie', credential: 'kie_api_key', label: 'Kie' },
   { provider: 'piapi', credential: 'piapi_api_key', label: 'PiAPI' },
+  {
+    provider: 'openrouter',
+    credential: 'openrouter_api_key',
+    label: 'OpenRouter',
+    note: 'Also used by the Prompt Writer.',
+    promptWriter: true,
+  },
 ] as const
 
 export function providerLabel(provider: KeyProvider): string {
@@ -25,7 +36,7 @@ export function ProviderSignUpLink({ provider, className }: { provider: KeyProvi
   if (!href) return null
   return (
     <ExternalLink href={href} className={className}>
-      Get a {providerLabel(provider)} API key
+      Get {/^[AEIOU]/.test(providerLabel(provider)) ? 'an' : 'a'} {providerLabel(provider)} API key
     </ExternalLink>
   )
 }

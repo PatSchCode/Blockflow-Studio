@@ -156,6 +156,16 @@ def test_coverage_list_matches_the_ledger():
     assert wan["missing"] == {} and wan["priced"] == ["480P", "720P", "1080P"]
 
 
+def test_providers_without_a_price_ledger_are_listed_not_probed():
+    """OpenRouter has no rows in the price ledger yet: its models are named as unpriced, not probed."""
+    gen = _gen()
+    assert gen.priced_providers(BUNDLED) == ("kie", "piapi")
+    assert {r["provider"] for r in gen.coverage_rows(BUNDLED)} == {"kie", "piapi"}
+    text = gen.render_coverage()
+    assert "## Providers without prices" in text
+    assert "- OpenRouter: no prices in the price ledger yet" in text
+
+
 # ------------------------------------------------------------------ route
 
 
