@@ -1,0 +1,34 @@
+{
+  "schema": 1,
+  "id": "h3-image-edit",
+  "version": 1,
+  "title": "MiniMax H3 Image Edit",
+  "api": {
+    "1": {"class_type": "UNETLoader", "inputs": {"unet_name": "minimax_h3_image_pruned_int8_convrot.safetensors", "weight_dtype": "default"}, "_meta": {"title": "H3 Image model"}},
+    "2": {"class_type": "CLIPLoader", "inputs": {"clip_name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors", "type": "minimax", "device": "default"}, "_meta": {"title": "Text encoder"}},
+    "3": {"class_type": "VAELoader", "inputs": {"vae_name": "minimax_h3_image_vae_fp16.safetensors"}, "_meta": {"title": "H3 Image VAE"}},
+    "4": {"class_type": "LoadImage", "inputs": {"image": "input.png"}, "_meta": {"title": "Start image"}},
+    "5": {"class_type": "Power Lora Loader (rgthree)", "inputs": {"model": ["1", 0], "➕ Add Lora": ""}, "_meta": {"title": "LoRAs"}},
+    "6": {"class_type": "MiniMaxH3ImageConditioning", "inputs": {"clip": ["2", 0], "vae": ["3", 0], "prompt": "Edit <Picture 1>.", "width": 0, "height": 0, "images.image_1": ["4", 0]}, "_meta": {"title": "Prompt"}},
+    "7": {"class_type": "ConditioningZeroOut", "inputs": {"conditioning": ["6", 0]}},
+    "8": {"class_type": "KSampler", "inputs": {"model": ["5", 0], "seed": 1, "steps": 6, "cfg": 1, "sampler_name": "euler", "scheduler": "simple", "positive": ["6", 0], "negative": ["7", 0], "latent_image": ["6", 1], "denoise": 1}, "_meta": {"title": "Sampler"}},
+    "9": {"class_type": "VAEDecode", "inputs": {"samples": ["8", 0], "vae": ["3", 0]}},
+    "10": {"class_type": "SaveImage", "inputs": {"filename_prefix": "blockflow/h3-image-edit", "images": ["9", 0]}}
+  },
+  "inputs": [
+    {"name": "prompt", "kind": "text", "node": "6", "input": "prompt", "min": 1, "max": 1},
+    {"name": "image", "kind": "image", "node": "4", "input": "image", "min": 1, "max": 1, "mention": "<Picture 1>"}
+  ],
+  "controls": [
+    {"name": "steps", "type": "integer", "label": "Steps", "node": "8", "input": "steps", "min": 1, "max": 30, "default": 6},
+    {"name": "seed", "type": "seed", "label": "Seed", "node": "8", "input": "seed", "min": 0, "max": 4294967295}
+  ],
+  "output": {"kind": "image", "node": "10"},
+  "stages": {"6": "Reading the image", "8": "Sampling", "10": "Saving image"},
+  "models": [
+    {"folder": "diffusion_models", "name": "minimax_h3_image_pruned_int8_convrot.safetensors"},
+    {"folder": "text_encoders", "name": "qwen3vl_32b_minimax_h3_int8_convrot.safetensors"},
+    {"folder": "vae", "name": "minimax_h3_image_vae_fp16.safetensors"}
+  ],
+  "loras": {"node": "5", "max": 4, "strength": {"min": -2, "max": 2, "step": 0.05, "default": 1}}
+}
