@@ -21,7 +21,7 @@ get() {  # folder, file, url
 }
 HF=https://huggingface.co
 get loras h3_character_swap_v1.5.safetensors "$HF/akatz-ai/MiniMax-H3-Character-Swap-LoRA/resolve/main/h3_character_swap_v1.5.safetensors"
-get loras minimax_h3_fl2v_turbo_8step_v1.2_768p_comfyui_bf16.safetensors "$HF/lightx2v/Minimax-h3-Turbo/resolve/main/minimax_h3_fl2v_turbo_8step_v1.2_768p_comfyui_bf16.safetensors"
+get loras minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors "$HF/lightx2v/Minimax-h3-Turbo/resolve/main/minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors"
 get checkpoints sam3.1_multiplex_fp16.safetensors "$HF/Comfy-Org/sam3.1/resolve/main/checkpoints/sam3.1_multiplex_fp16.safetensors"
 get vae minimax_h3_video_vae_int8_convrot.safetensors "$HF/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_video_vae_int8_convrot.safetensors"
 get vae minimax_h3_audio_vae_fp32.safetensors "$HF/Comfy-Org/MiniMax-H3/resolve/main/vae/minimax_h3_audio_vae_fp32.safetensors"
@@ -139,7 +139,7 @@ cat > "$UD/h3-character-swap.json" <<'BFLABEL'
           "attention",
           0
         ],
-        "lora_name": "minimax_h3_fl2v_turbo_8step_v1.2_768p_comfyui_bf16.safetensors",
+        "lora_name": "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors",
         "strength_model": 1.0
       },
       "_meta": {
@@ -917,7 +917,7 @@ cat > "$UD/h3-character-swap.json" <<'BFLABEL'
     },
     {
       "folder": "loras",
-      "name": "minimax_h3_fl2v_turbo_8step_v1.2_768p_comfyui_bf16.safetensors"
+      "name": "minimax_h3_fl2v_turbo_8step_v1.0_768p_comfyui_bf16.safetensors"
     },
     {
       "folder": "loras",
