@@ -947,6 +947,13 @@ cat > "$UD/h3-character-swap.json" <<'BFLABEL'
 }
 BFLABEL
 
+# 3b. H3 Image workflows (character swap, with and without prompt helper). BF_REF picks the branch, default main.
+WF=$(dirname "$CN")/user/default/workflows/"MiniMax H3 Image"; mkdir -p "$WF"
+RAW=https://raw.githubusercontent.com/PatSchCode/Blockflow-Studio/${BF_REF:-main}/pods/h3/workflows
+for n in "MiniMax H3 Image - Character Swap" "MiniMax H3 Image - Character Swap + Prompt-Helper"; do
+  curl -sfL -o "$WF/$n.json" "$RAW/$(echo "$n" | sed 's/ /%20/g; s/+/%2B/g').json" && echo "wf    $n" || echo "wf    FAILED $n"
+done
+
 # 4. Restart ComfyUI through ComfyUI-Manager so it loads H3 Relay.
 echo "Restarting ComfyUI..."
 curl -s -m 10 http://127.0.0.1:8188/api/manager/reboot >/dev/null 2>&1 || curl -s -m 10 http://127.0.0.1:8188/manager/reboot >/dev/null 2>&1
