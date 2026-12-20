@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Prepares a HearmemanAI MiniMax H3 pod for BlockFlow: H3 Image Edit and H3 Character Swap.
+# Prepares a HearmemanAI MiniMax H3 pod for BlockFlow: H3 Image Edit, H3 Character Swap,
+# image swap LoRA, Ref2V turbo and the Qwen3-VL 8B prompt helper.
 # Run once per new pod in a JupyterLab terminal: bash blockflow-h3-setup.sh
 set -u
 # Where ComfyUI and its models live on this pod.
@@ -28,6 +29,11 @@ get vae minimax_h3_audio_vae_fp32.safetensors "$HF/Comfy-Org/MiniMax-H3/resolve/
 get diffusion_models minimax_h3_ref2va_pruned_int8_convrot.safetensors "$HF/Comfy-Org/MiniMax-H3/resolve/main/diffusion_models/minimax_h3_ref2va_pruned_int8_convrot.safetensors"
 
 get vae minimax_h3_image_vae_fp16.safetensors "$HF/Comfy-Org/MiniMax-H3-Image/resolve/main/vae/minimax_h3_image_vae_fp16.safetensors"
+
+# Test pod "BlockFlow H3": image swap LoRA, Ref2V turbo, and the prompt helper (Qwen3-VL 8B abliterated).
+get loras h3_image_character_swap_v1.safetensors "$HF/akatz-ai/MiniMax-H3-Image-Character-Swap-LoRA/resolve/main/h3_image_character_swap_v1.safetensors"
+get loras minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors "$HF/Comfy-Org/MiniMax-H3/resolve/main/loras/minimax_h3_ref2v_turbo_4step_v0.1_comfyui_bf16.safetensors"
+get text_encoders Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors "$HF/beycanai/Qwen-LM/resolve/main/Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors"
 
 # 3. The BlockFlow labels, outside the minimax folder the template replaces at every start.
 UD=$(dirname "$CN")/user/default/blockflow; mkdir -p "$UD"; echo "labels: $UD"
@@ -940,6 +946,13 @@ cat > "$UD/h3-character-swap.json" <<'BFLABEL'
   }
 }
 BFLABEL
+
+# 3b. H3 Image workflows (character swap, with and without prompt helper). BF_REF picks the branch, default main.
+WF=$(dirname "$CN")/user/default/workflows/"MiniMax H3 Image"; mkdir -p "$WF"
+RAW=https://raw.githubusercontent.com/PatSchCode/Blockflow-Studio/${BF_REF:-main}/pods/h3/workflows
+for n in "MiniMax H3 Image - Character Swap" "MiniMax H3 Image - Character Swap + Prompt-Helper"; do
+  curl -sfL -o "$WF/$n.json" "$RAW/$(echo "$n" | sed 's/ /%20/g; s/+/%2B/g').json" && echo "wf    $n" || echo "wf    FAILED $n"
+done
 
 # 4. Restart ComfyUI through ComfyUI-Manager so it loads H3 Relay.
 echo "Restarting ComfyUI..."
