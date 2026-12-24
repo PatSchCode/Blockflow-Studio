@@ -215,6 +215,19 @@ def test_a_late_message_never_goes_back():
     assert reader.read(state({"153": running(0, 8)})) == step("Sampling", 0, 8)  # a new pass
 
 
+def test_each_round_of_a_loop_is_shown():
+    def round_(node_id, count, *done):
+        nodes = {i: running(8, 8, display_node_id="153") | {"state": "finished"} for i in done}
+        return state(nodes | {node_id: running(count, 8, display_node_id="153")})
+
+    reader = live.Reader(OURS, STAGES)
+    assert reader.read(round_("7.0.153", 1)) == step("Sampling", 1, 8)
+    assert reader.read(round_("7.0.153", 8)) == step("Sampling", 8, 8)
+    assert reader.read(round_("8.0.153", 1, "7.0.153")) == step("Sampling", 1, 8)
+    assert reader.read(round_("7.0.153", 7)) is None                # late, from the round before
+    assert reader.read(round_("8.0.153", 2, "7.0.153")) == step("Sampling", 2, 8)
+
+
 def test_step_text_and_fraction():
     assert (step("Sampling", 4, 8).message, step("Sampling", 4, 8).fraction) == ("Sampling 4/8", 0.5)
     assert (step("Sampling").message, step("Sampling").fraction) == ("Sampling", None)

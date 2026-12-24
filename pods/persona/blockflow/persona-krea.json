@@ -1,0 +1,1006 @@
+{
+  "schema": 1,
+  "id": "persona-krea",
+  "version": 1,
+  "title": "Persona photo series + prompt generator",
+  "api": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "krea2_turbo_int8_convrot.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "Krea 2 Turbo"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3vl_4b_fp8_scaled.safetensors",
+        "type": "krea2",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "Krea 2 text encoder"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "qwen_image_vae.safetensors"
+      },
+      "_meta": {
+        "title": "VAE"
+      }
+    },
+    "4": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "lora_name": "persona_g4_000001600.safetensors",
+        "strength_model": 1.0
+      },
+      "_meta": {
+        "title": "Persona LoRA"
+      }
+    },
+    "5": {
+      "class_type": "Power Lora Loader (rgthree)",
+      "inputs": {
+        "model": [
+          "4",
+          0
+        ],
+        "➕ Add Lora": ""
+      },
+      "_meta": {
+        "title": "More LoRAs"
+      }
+    },
+    "20": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": ""
+      },
+      "_meta": {
+        "title": "Ideas, one per line"
+      }
+    },
+    "21": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "20",
+          0
+        ],
+        "regex_pattern": "^\\s+|\\s+$|\\s*\\n\\s*(?=\\n)|[ \\t\\r]+(?=\\n)",
+        "replace": "",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 0
+      },
+      "_meta": {
+        "title": "Ideas without empty lines"
+      }
+    },
+    "22": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "21",
+          0
+        ],
+        "regex_pattern": "\\n\\s*",
+        "replace": "\n",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 0
+      },
+      "_meta": {
+        "title": "Ideas, trimmed"
+      }
+    },
+    "23": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "22",
+          0
+        ],
+        "regex_pattern": "[^\\n]+(\\n|$)",
+        "replace": "x",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 0
+      },
+      "_meta": {
+        "title": "One mark per idea"
+      }
+    },
+    "24": {
+      "class_type": "StringLength",
+      "inputs": {
+        "string": [
+          "23",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Number of ideas"
+      }
+    },
+    "25": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 0
+      },
+      "_meta": {
+        "title": "Prompt variant"
+      }
+    },
+    "26": {
+      "class_type": "PrimitiveInt",
+      "inputs": {
+        "value": 0
+      },
+      "_meta": {
+        "title": "Seed"
+      }
+    },
+    "27": {
+      "class_type": "PrimitiveBoolean",
+      "inputs": {
+        "value": true
+      },
+      "_meta": {
+        "title": "Same look in all pictures?"
+      }
+    },
+    "30": {
+      "class_type": "StartLoop",
+      "inputs": {
+        "mode": "simple",
+        "mode.num_iterations": 4,
+        "cache_iterations": false
+      },
+      "_meta": {
+        "title": "For each picture"
+      }
+    },
+    "32": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "a % b",
+        "values.a": [
+          "30",
+          0
+        ],
+        "values.b": [
+          "24",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Which idea"
+      }
+    },
+    "31p": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "32",
+          1
+        ],
+        "f_string": "^(?:[^\\n]*\\n){{{a}}}([^\\n]*)"
+      },
+      "_meta": {
+        "title": "Idea of this picture: pattern"
+      }
+    },
+    "31": {
+      "class_type": "RegexExtract",
+      "inputs": {
+        "string": [
+          "22",
+          0
+        ],
+        "regex_pattern": [
+          "31p",
+          0
+        ],
+        "mode": "First Group",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "group_index": 1
+      },
+      "_meta": {
+        "title": "Idea of this picture"
+      }
+    },
+    "34": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "a * 1000 + b",
+        "values.a": [
+          "25",
+          0
+        ],
+        "values.b": [
+          "30",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Prompt seed"
+      }
+    },
+    "40": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "Prompt generator: Qwen3-VL 8B abliterated"
+      }
+    },
+    "41": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "You plan the look of phone photos of one adult woman, 25 years old, for a text-to-image model. The user gives an idea in German or English. If it has several lines, each line is one photo of the same series, and one look has to suit them all.\n\nWrite exactly three plain English sentences and nothing else, 40 to 65 words in total:\n1. \"She wears ...\" with a top, a bottom (or a dress) and shoes, each with its color and fabric.\n2. \"Her long wavy dark brown hair is ...\" and how it is worn.\n3. \"The place is ...\" with the place, two to four concrete objects in it, and one light source with its direction, such as \"hard morning sun from the left\".\n\nRules:\n- Keep every detail of the idea. Invent only what it leaves open.\n- If the idea names lingerie, swimwear or nudity, describe exactly that and add no other clothes or shoes. Otherwise she is fully dressed.\n- Clothes, weather, light and time of day fit each other. Only one light source.\n- Nobody else is there, unless the idea names other people. Then add one sentence for each of them: hair, clothes, where they are.\n- No brands, no real companies. Screens, signs, bottles and books are plain and unmarked. Only if the idea asks for readable words, put these words in double quotes.\n- Do not describe her pose, her face or the camera."
+      },
+      "_meta": {
+        "title": "Rules for the look"
+      }
+    },
+    "42": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "You describe the moment of one phone photo of an adult woman, 25 years old, for a text-to-image model. The user gives the idea in German or English, how the photo is framed, and the look, which is already written.\n\nWrite exactly three plain English sentences and nothing else, 35 to 60 words in total:\n1. \"She looks ...\" or \"She smiles ...\" or \"She laughs ...\": her feeling, where her eyes look, and what her mouth does. Keep it natural, never exaggerated.\n2. The framing: copy it from \"Framed as\". If it says \"as the idea says\", describe the distance and angle the idea asks for.\n3. \"She ...\" with one pose or action from the idea. Say what each hand does, at most one object in each hand.\n\nRules:\n- Keep what the idea says about her mood, pose and action. Invent only what it leaves open.\n- She looks into the camera only in a selfie or if the idea asks for it.\n- The pose must be possible in this framing and in this place.\n- Do not mention her clothes, her hair, the place or the light: they are already written.\n- Only what can be seen. No comparisons, no story, no quality words."
+      },
+      "_meta": {
+        "title": "Rules for the picture"
+      }
+    },
+    "43": {
+      "class_type": "TextGenerateV2",
+      "inputs": {
+        "clip": [
+          "40",
+          0
+        ],
+        "prompt": [
+          "22",
+          0
+        ],
+        "system_prompt": [
+          "41",
+          0
+        ],
+        "max_length": 256,
+        "sampling_mode": "on",
+        "sampling_mode.temperature": 0.7,
+        "sampling_mode.top_k": 20,
+        "sampling_mode.top_p": 0.9,
+        "sampling_mode.min_p": 0.05,
+        "sampling_mode.repetition_penalty": 1.05,
+        "sampling_mode.presence_penalty": 0.0,
+        "sampling_mode.seed": [
+          "25",
+          0
+        ],
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "auto"
+      },
+      "_meta": {
+        "title": "Look for all pictures"
+      }
+    },
+    "44": {
+      "class_type": "TextGenerateV2",
+      "inputs": {
+        "clip": [
+          "40",
+          0
+        ],
+        "prompt": [
+          "31",
+          0
+        ],
+        "system_prompt": [
+          "41",
+          0
+        ],
+        "max_length": 256,
+        "sampling_mode": "on",
+        "sampling_mode.temperature": 0.7,
+        "sampling_mode.top_k": 20,
+        "sampling_mode.top_p": 0.9,
+        "sampling_mode.min_p": 0.05,
+        "sampling_mode.repetition_penalty": 1.05,
+        "sampling_mode.presence_penalty": 0.0,
+        "sampling_mode.seed": [
+          "34",
+          1
+        ],
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "auto"
+      },
+      "_meta": {
+        "title": "Look for this picture"
+      }
+    },
+    "45": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "27",
+          0
+        ],
+        "on_true": [
+          "43",
+          0
+        ],
+        "on_false": [
+          "44",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Which look"
+      }
+    },
+    "47": {
+      "class_type": "RegexMatch",
+      "inputs": {
+        "string": [
+          "31",
+          0
+        ],
+        "regex_pattern": "selfie",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false
+      },
+      "_meta": {
+        "title": "Selfie?"
+      }
+    },
+    "46": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "47",
+          0
+        ],
+        "on_true": "Front camera selfie at arm's length, head and shoulders in the frame, she is off-center.\nFront camera selfie held high with one outstretched arm, seen slightly from above, head and upper body in the frame.\nFront camera selfie from the side, three-quarter view of her face, she is at the right side of the frame.\nFront camera selfie from a little further away, held low at chest height, head and upper body in the frame, slightly tilted.\nClose front camera selfie, only her face and one shoulder in the frame.",
+        "on_false": "Photo from about two meters away, from the waist up, she is at the left side of the frame.\nWide full-length photo from far away, her entire body from head to shoes in the frame, the ground below her shoes clearly visible.\nClose-up portrait from the front, slightly tilted camera.\nPhoto from the side at about two meters, from the knees up, she is at the right side of the frame.\nPhoto from slightly above, her upper body in the frame.\nWide full-length photo from behind, she turns her head back over her shoulder, her shoes and the ground clearly visible.\nThree-quarter view from about one and a half meters away, from the hips up, she is at the left side of the frame.\nSnapshot in motion from about three meters away, from the thighs up, slightly crooked."
+      },
+      "_meta": {
+        "title": "Selfie or not"
+      }
+    },
+    "49": {
+      "class_type": "RegexMatch",
+      "inputs": {
+        "string": [
+          "31",
+          0
+        ],
+        "regex_pattern": "spiegel|mirror",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false
+      },
+      "_meta": {
+        "title": "Mirror?"
+      }
+    },
+    "48": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "49",
+          0
+        ],
+        "on_true": "Full-length mirror selfie, her entire body down to her feet visible in the mirror, phone held at chest height.\nMirror selfie from the waist up, phone held next to her face.\nFull-length mirror selfie, her body turned to the side, phone held at chest height.\nMirror selfie from a little further away, from the knees up, she is at the left side of the mirror.",
+        "on_false": [
+          "46",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Mirror or not"
+      }
+    },
+    "51": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "48",
+          0
+        ],
+        "regex_pattern": "[^\\n]+(\\n|$)",
+        "replace": "x",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 0
+      },
+      "_meta": {
+        "title": "One mark per framing"
+      }
+    },
+    "50": {
+      "class_type": "StringLength",
+      "inputs": {
+        "string": [
+          "51",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Number of framings"
+      }
+    },
+    "53": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "(a + c) % b",
+        "values.a": [
+          "30",
+          0
+        ],
+        "values.b": [
+          "50",
+          0
+        ],
+        "values.c": [
+          "25",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Which framing"
+      }
+    },
+    "52p": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "53",
+          1
+        ],
+        "f_string": "^(?:[^\\n]*\\n){{{a}}}([^\\n]*)"
+      },
+      "_meta": {
+        "title": "Framing of this picture: pattern"
+      }
+    },
+    "52": {
+      "class_type": "RegexExtract",
+      "inputs": {
+        "string": [
+          "48",
+          0
+        ],
+        "regex_pattern": [
+          "52p",
+          0
+        ],
+        "mode": "First Group",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "group_index": 1
+      },
+      "_meta": {
+        "title": "Framing of this picture"
+      }
+    },
+    "55": {
+      "class_type": "RegexMatch",
+      "inputs": {
+        "string": [
+          "31",
+          0
+        ],
+        "regex_pattern": "\\bnah(e|er|aufnahme)?\\b|close.?up|porträt|portrait|ganzkörper|full.?(body|length)|totale|von (hinten|vorne?|oben|unten|der seite)|from (behind|above|below|the (side|front|back))|entfern|distance|oberkörper|waist.?up|weitwinkel|\\bwide\\b",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false
+      },
+      "_meta": {
+        "title": "Framing in the idea?"
+      }
+    },
+    "54": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "55",
+          0
+        ],
+        "on_true": "as the idea says",
+        "on_false": [
+          "52",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Does the idea name a framing?"
+      }
+    },
+    "57": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "31",
+          0
+        ],
+        "values.b": [
+          "45",
+          0
+        ],
+        "values.c": [
+          "54",
+          0
+        ],
+        "f_string": "Idea: {a}\nFramed as: {c}\nAlready written, do not repeat: {b}"
+      },
+      "_meta": {
+        "title": "Task for the picture"
+      }
+    },
+    "56": {
+      "class_type": "TextGenerateV2",
+      "inputs": {
+        "clip": [
+          "40",
+          0
+        ],
+        "prompt": [
+          "57",
+          0
+        ],
+        "system_prompt": [
+          "42",
+          0
+        ],
+        "max_length": 256,
+        "sampling_mode": "on",
+        "sampling_mode.temperature": 0.7,
+        "sampling_mode.top_k": 20,
+        "sampling_mode.top_p": 0.9,
+        "sampling_mode.min_p": 0.05,
+        "sampling_mode.repetition_penalty": 1.05,
+        "sampling_mode.presence_penalty": 0.0,
+        "sampling_mode.seed": [
+          "34",
+          1
+        ],
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "auto"
+      },
+      "_meta": {
+        "title": "Expression, framing and pose"
+      }
+    },
+    "58": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "56",
+          0
+        ],
+        "values.b": [
+          "45",
+          0
+        ],
+        "f_string": "{a} {b}"
+      },
+      "_meta": {
+        "title": "Picture and look"
+      }
+    },
+    "59": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": true,
+        "on_true": [
+          "58",
+          0
+        ],
+        "on_false": [
+          "31",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Use the prompt generator?"
+      }
+    },
+    "60": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "59",
+          0
+        ],
+        "regex_pattern": "\\s+",
+        "replace": " ",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 0
+      },
+      "_meta": {
+        "title": "On one line"
+      }
+    },
+    "65": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "60",
+          0
+        ],
+        "regex_pattern": "[\\s.]*$",
+        "replace": ".",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 1
+      },
+      "_meta": {
+        "title": "Ends with a full stop"
+      }
+    },
+    "62": {
+      "class_type": "RegexMatch",
+      "inputs": {
+        "string": [
+          "65",
+          0
+        ],
+        "regex_pattern": "[\"“][^\"”]+[\"”]",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false
+      },
+      "_meta": {
+        "title": "Quoted words?"
+      }
+    },
+    "61": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": [
+          "62",
+          0
+        ],
+        "on_true": "No other text, no logos.",
+        "on_false": "No text, no lettering, no logos."
+      },
+      "_meta": {
+        "title": "Writing in the picture or not"
+      }
+    },
+    "63": {
+      "class_type": "StringFormat",
+      "inputs": {
+        "values.a": [
+          "65",
+          0
+        ],
+        "values.b": [
+          "61",
+          0
+        ],
+        "f_string": "photo of PERSONA_TRIGGER woman, 25 years old. {a} Casual phone picture, natural skin, tiny moles, a few flyaway hairs. {b}"
+      },
+      "_meta": {
+        "title": "Prompt"
+      }
+    },
+    "64": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "63",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Prompt that was used"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "2",
+          0
+        ],
+        "text": [
+          "63",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Prompt"
+      }
+    },
+    "7": {
+      "class_type": "ConditioningZeroOut",
+      "inputs": {
+        "conditioning": [
+          "6",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Negative (no effect at CFG 1)"
+      }
+    },
+    "8": {
+      "class_type": "EmptyLatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1536,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "Size"
+      }
+    },
+    "35": {
+      "class_type": "ComfyMathExpression",
+      "inputs": {
+        "expression": "a + b",
+        "values.a": [
+          "26",
+          0
+        ],
+        "values.b": [
+          "30",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Image seed"
+      }
+    },
+    "9": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "5",
+          0
+        ],
+        "positive": [
+          "6",
+          0
+        ],
+        "negative": [
+          "7",
+          0
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": [
+          "35",
+          1
+        ],
+        "steps": 8,
+        "cfg": 1.0,
+        "sampler_name": "euler",
+        "scheduler": "simple",
+        "denoise": 1.0
+      },
+      "_meta": {
+        "title": "Sampling"
+      }
+    },
+    "10": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "9",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Decode"
+      }
+    },
+    "12": {
+      "class_type": "EndLoop",
+      "inputs": {
+        "output_value": [
+          "10",
+          0
+        ],
+        "accumulate": true,
+        "terminations.termination0": [
+          "64",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Next picture"
+      }
+    },
+    "11": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "12",
+          0
+        ],
+        "filename_prefix": "blockflow/persona-krea"
+      },
+      "_meta": {
+        "title": "Save"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "name": "prompt",
+      "kind": "text",
+      "node": "20",
+      "input": "value",
+      "min": 1,
+      "max": 1
+    }
+  ],
+  "controls": [
+    {
+      "name": "images",
+      "type": "integer",
+      "label": "Number of images",
+      "node": "30",
+      "input": "mode.num_iterations",
+      "min": 1,
+      "max": 24,
+      "default": 4
+    },
+    {
+      "name": "look",
+      "type": "select",
+      "label": "Outfit, place and light",
+      "node": "27",
+      "input": "value",
+      "options": [
+        "Same in all images",
+        "New in each image"
+      ],
+      "values": [
+        1,
+        0
+      ],
+      "default": "Same in all images"
+    },
+    {
+      "name": "prompt_generator",
+      "type": "select",
+      "label": "Prompt generator",
+      "node": "59",
+      "input": "switch",
+      "options": [
+        "On",
+        "Off"
+      ],
+      "values": [
+        1,
+        0
+      ],
+      "default": "On"
+    },
+    {
+      "name": "prompt_variant",
+      "type": "integer",
+      "label": "Prompt variant",
+      "node": "25",
+      "input": "value",
+      "min": 0,
+      "max": 999,
+      "default": 0
+    },
+    {
+      "name": "width",
+      "type": "integer",
+      "label": "Width",
+      "node": "8",
+      "input": "width",
+      "min": 512,
+      "max": 2048,
+      "default": 1024,
+      "unit": "px"
+    },
+    {
+      "name": "height",
+      "type": "integer",
+      "label": "Height",
+      "node": "8",
+      "input": "height",
+      "min": 512,
+      "max": 2048,
+      "default": 1536,
+      "unit": "px"
+    },
+    {
+      "name": "seed",
+      "type": "seed",
+      "label": "Seed",
+      "node": "26",
+      "input": "value",
+      "min": 0,
+      "max": 4294967295
+    }
+  ],
+  "output": {
+    "kind": "image",
+    "node": "11"
+  },
+  "stages": {
+    "43": "Planning the look",
+    "44": "Planning the look",
+    "56": "Writing the prompt",
+    "6": "Reading the prompt",
+    "9": "Sampling",
+    "10": "Finishing the image",
+    "11": "Saving images"
+  },
+  "models": [
+    {
+      "folder": "diffusion_models",
+      "name": "krea2_turbo_int8_convrot.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "name": "qwen3vl_4b_fp8_scaled.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "name": "Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors"
+    },
+    {
+      "folder": "vae",
+      "name": "qwen_image_vae.safetensors"
+    },
+    {
+      "folder": "loras",
+      "name": "persona_g4_000001600.safetensors"
+    }
+  ],
+  "loras": {
+    "node": "5",
+    "max": 4,
+    "strength": {
+      "min": -2,
+      "max": 2,
+      "step": 0.05,
+      "default": 1
+    }
+  }
+}
