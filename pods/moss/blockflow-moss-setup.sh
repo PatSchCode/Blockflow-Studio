@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
 # Prepares a HearmemanAI "One Click ComfyUI - All Image Models" pod for BlockFlow: Realism MOSS,
 # the Zip Cuffs LoRA, the Qwen3-VL 8B prompt generator and the BlockFlow label "MOSS Realism".
-# Template settings: DOWNLOAD_MOSS=true and civitai_token; 48 GB GPU, at least 80 GB of disk. Run once per new pod in a JupyterLab terminal:
+# Template settings: DOWNLOAD_MOSS=true and civitai_token. Several other models are on by default, so set
+# DOWNLOAD_QWEN_IMAGE_EDIT, DOWNLOAD_Z_IMAGE, download_krea2 and download_qwen_21 to false: they fill
+# about 75 GB. 48 GB GPU, 80 GB of disk. Run once per new pod in a JupyterLab terminal:
 #   curl -sL https://raw.githubusercontent.com/PatSchCode/Blockflow-Studio/main/pods/moss/blockflow-moss-setup.sh | bash
 # Needs: bash, curl, sha256sum (all on the pod). Platform: RunPod pod (Linux) only.
 # Safe to run again: files that are complete are kept, the label is replaced.
-# Not yet run on a real pod (checked against ComfyUI v0.48.0 with empty model files).
+# Tested on an A40 on 24 Dec 2026: about 15 to 40 seconds per image at 1024x1536.
 # BF_REF picks the branch the label comes from, default main.
 set -euo pipefail
 
@@ -19,6 +21,12 @@ done
 [ -n "$ROOT" ] || fail "ComfyUI was not found. Is the pod done booting?"
 M=$ROOT/models
 echo "ComfyUI: $ROOT"
+
+# The three models below are about 16.5 GB. Files that are already there need no more room.
+if [ ! -e "$M/text_encoders/Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors" ]; then
+  FREE=$(df -Pk "$M" | awk 'NR == 2 { print int($4 / 1048576) }')
+  [ "$FREE" -ge 18 ] || fail "Only $FREE GB of disk are free, 18 GB are needed. Delete models of other templates in $M."
+fi
 
 TOKEN=${civitai_token:-${CIVITAI_TOKEN:-}}
 
