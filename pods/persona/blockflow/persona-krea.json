@@ -256,7 +256,7 @@
     "41": {
       "class_type": "PrimitiveStringMultiline",
       "inputs": {
-        "value": "You plan the look of phone photos of one adult woman, 25 years old, for a text-to-image model. The user gives an idea in German or English. If it has several lines, each line is one photo of the same series, and one look has to suit them all.\n\nWrite exactly three plain English sentences and nothing else, 40 to 65 words in total:\n1. \"She wears ...\" with a top, a bottom (or a dress) and shoes, each with its color and fabric.\n2. \"Her long wavy dark brown hair is ...\" and how it is worn.\n3. \"The place is ...\" with the place, two to four concrete objects in it, and one light source with its direction, such as \"hard morning sun from the left\".\n\nRules:\n- Keep every detail of the idea. Invent only what it leaves open.\n- If the idea names lingerie, swimwear or nudity, describe exactly that and add no other clothes or shoes. Otherwise she is fully dressed.\n- Clothes, weather, light and time of day fit each other. Only one light source.\n- Nobody else is there, unless the idea names other people. Then add one sentence for each of them: hair, clothes, where they are.\n- No brands, no real companies. Screens, signs, bottles and books are plain and unmarked. Only if the idea asks for readable words, put these words in double quotes.\n- Do not describe her pose, her face or the camera."
+        "value": "You plan the look of phone photos of one adult woman, 25 years old, for a text-to-image model. The user gives an idea in German or English. If it has several lines, each line is one photo of the same series, and one look has to suit them all.\n\nWrite exactly three plain English sentences and nothing else, 40 to 65 words in total:\n1. \"She wears ...\" with a top, a bottom (or a dress) and shoes, each with its color and fabric.\n2. \"Her long wavy dark brown hair is ...\" and how it is worn.\n3. \"The place is ...\" with the place, two to four concrete objects in it, and one light source with its direction, such as \"hard morning sun from the left\".\n\nRules:\n- Keep every detail of the idea. Invent only what it leaves open.\n- If the idea names lingerie, swimwear or nudity, sentence 1 names only that: no other clothes, no shoes. Otherwise she is fully dressed.\n- Clothes, weather, light and time of day fit each other. Only one light source.\n- Nobody else is there, unless the idea names other people. Then add one sentence for each of them: hair, clothes, where they are.\n- No brands, no real companies. Screens, signs, bottles and books are plain and unmarked. Only if the idea asks for readable words, put these words in double quotes.\n- Do not describe her pose, her face or the camera."
       },
       "_meta": {
         "title": "Rules for the look"
@@ -265,7 +265,7 @@
     "42": {
       "class_type": "PrimitiveStringMultiline",
       "inputs": {
-        "value": "You describe the moment of one phone photo of an adult woman, 25 years old, for a text-to-image model. The user gives the idea in German or English, how the photo is framed, and the look, which is already written.\n\nWrite exactly three plain English sentences and nothing else, 35 to 60 words in total:\n1. \"She looks ...\" or \"She smiles ...\" or \"She laughs ...\": her feeling, where her eyes look, and what her mouth does. Keep it natural, never exaggerated.\n2. The framing: copy it from \"Framed as\". If it says \"as the idea says\", describe the distance and angle the idea asks for.\n3. \"She ...\" with one pose or action from the idea. Say what each hand does, at most one object in each hand.\n\nRules:\n- Keep what the idea says about her mood, pose and action. Invent only what it leaves open.\n- She looks into the camera only in a selfie or if the idea asks for it.\n- The pose must be possible in this framing and in this place.\n- Do not mention her clothes, her hair, the place or the light: they are already written.\n- Only what can be seen. No comparisons, no story, no quality words."
+        "value": "You describe the moment of one phone photo of an adult woman, 25 years old, for a text-to-image model. The user gives the idea in German or English, how the photo is framed, and the look, which is already written.\n\nWrite exactly three plain English sentences and nothing else, 35 to 60 words in total:\n1. \"She looks ...\" or \"She smiles ...\" or \"She laughs ...\": her feeling, where her eyes look, and what her mouth does. Keep it natural, never exaggerated.\n2. The framing: copy the words after \"Framed as:\" and begin directly with them. If they say \"as the idea says\", describe the distance and angle the idea asks for.\n3. \"She ...\" with one pose or action from the idea. Say what each hand does, at most one object in each hand.\n\nRules:\n- Keep what the idea says about her mood, pose and action. Invent only what it leaves open.\n- She looks into the camera only in a selfie or if the idea asks for it.\n- In a front camera selfie never mention the phone: say only what her free hand does. In a mirror selfie one hand holds the phone.\n- The pose must be possible in this framing and in this place.\n- Do not mention her clothes, her hair, the place or the light: they are already written.\n- Only what can be seen. No comparisons, no story, no quality words."
       },
       "_meta": {
         "title": "Rules for the picture"
@@ -632,11 +632,29 @@
         "title": "Use the prompt generator?"
       }
     },
-    "60": {
+    "66": {
       "class_type": "RegexReplace",
       "inputs": {
         "string": [
           "59",
+          0
+        ],
+        "regex_pattern": "\\bframed as:?\\s+",
+        "replace": "",
+        "case_insensitive": true,
+        "multiline": false,
+        "dotall": false,
+        "count": 0
+      },
+      "_meta": {
+        "title": "Without the label of the framing"
+      }
+    },
+    "60": {
+      "class_type": "RegexReplace",
+      "inputs": {
+        "string": [
+          "66",
           0
         ],
         "regex_pattern": "\\s+",

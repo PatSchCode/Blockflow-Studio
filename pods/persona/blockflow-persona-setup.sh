@@ -9,6 +9,8 @@
 #   R2_ENDPOINT, R2_BUCKET                    where the models are (S3 API)
 #   R2_ACCESS_KEY_ID, R2_SECRET_ACCESS_KEY    as references to RunPod secrets, never as values
 #   PERSONA_TRIGGER                           the LoRA's trigger word; it is not in this repository
+#   COMFY_EXTRA_ARGS=--cache-classic          ComfyUI's default cache drops results when RAM gets short. The loop
+#                                             over the photos then makes earlier photos again, twice as many each time.
 # 48 GB GPU, such as an A40. The pod is ready when the label shows up in BlockFlow; the pod's log says "persona-setup: done".
 # Needs: bash, curl 7.75+, sha256sum, python3 (all on the pod). Platform: RunPod pod (Linux) only.
 # Safe to run again, also when the pod restarts: complete files are kept, the label is replaced.
