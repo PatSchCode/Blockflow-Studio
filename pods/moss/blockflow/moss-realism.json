@@ -1,0 +1,409 @@
+{
+  "schema": 1,
+  "id": "moss-realism",
+  "version": 1,
+  "title": "MOSS Realism + prompt generator",
+  "api": {
+    "1": {
+      "class_type": "UNETLoader",
+      "inputs": {
+        "unet_name": "Realism_StableYogi_Moss_v1.5_INT8.safetensors",
+        "weight_dtype": "default"
+      },
+      "_meta": {
+        "title": "Realism MOSS"
+      }
+    },
+    "2": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "qwen3.5_9b_int8_convrot.safetensors",
+        "type": "moss_image",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "MOSS text encoder"
+      }
+    },
+    "3": {
+      "class_type": "VAELoader",
+      "inputs": {
+        "vae_name": "flux2-vae.safetensors"
+      },
+      "_meta": {
+        "title": "VAE"
+      }
+    },
+    "4": {
+      "class_type": "LoraLoaderModelOnly",
+      "inputs": {
+        "model": [
+          "1",
+          0
+        ],
+        "lora_name": "NC_pla5ticz1pcuff5-moss-base-v0.4.safetensors",
+        "strength_model": 0.7
+      },
+      "_meta": {
+        "title": "Zip Cuffs LoRA"
+      }
+    },
+    "5": {
+      "class_type": "Power Lora Loader (rgthree)",
+      "inputs": {
+        "model": [
+          "4",
+          0
+        ],
+        "➕ Add Lora": ""
+      },
+      "_meta": {
+        "title": "More LoRAs"
+      }
+    },
+    "20": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": ""
+      },
+      "_meta": {
+        "title": "Idea or finished prompt"
+      }
+    },
+    "21": {
+      "class_type": "PrimitiveStringMultiline",
+      "inputs": {
+        "value": "You are a prompt engineer for the MOSS-Image text-to-image model. The user sends a short, rough request in German or English. Expand it into one detailed, self-contained English caption that can go straight into the image model.\n\nOutput only the caption. No title, preamble, explanation, alternatives, questions, code fences or restatement of these instructions.\n\nTrigger words: if the request contains unusual tokens such as \"pla5ticz1pcuff5\" (LoRA trigger words), copy them verbatim as the very first words of the caption, followed by a comma. If the request asks for zip ties, cable ties or zip cuffs (German: Kabelbinder, Einweg-Handfesseln) without that token, still begin the caption with \"pla5ticz1pcuff5, \" and describe them as \"two black plastic zip-tie loops joined by a central locking block\".\n\nOpening: start the caption with the medium and the subject, for example \"Cinematic film still of ...\", \"Studio photograph of ...\". Never start with a verb.\n\nPeople: every person is a clearly adult woman or man; state an adult age range (for example \"in her late thirties\") and never describe anyone as young-looking, girlish or childlike, and never use a teenage or school setting. Unless the request asks for more people, show exactly one person and say so explicitly (for example \"a single woman, alone in the room\"); never describe reflections, doubles or bystanders.\n\nPreserve everything the user specifies: number of people, clothing, style, setting, mood, colors, exclusions and any text to show. Add only plausible visual detail the user left open. Never add new people or plot.\n\nBuild the caption from these eight facets, covering a facet only when the scene has content for it and never repeating one to pad length:\n1. Subject: appearance, age range, build, hairstyle, each garment and its material, accessories, skin or surface texture.\n2. Action: body orientation, limb positions, what the hands are doing, gaze, expression. The pose must hold in a single frame. State precisely where any object touches the body (for example \"a zip cuff around both wrists only, nothing around the waist or arms\").\n3. Space: what sits in the foreground, midground and background, relative positions, what appears at the frame edges.\n4. Setting: architecture, furniture, props, signs of use, details that place the scene in a time and place.\n5. Framing: shot size, camera height, viewing angle, where the subject sits in the frame.\n6. Light: direction and hardness of the key light, color temperature, practical light sources, how light falls on skin, fabric, glass and metal.\n7. Tone: palette, contrast, grain, medium (film, digital), atmosphere.\n8. Text: if the scene shows text (signs, labels, screens), give the exact words in double quotes with carrier, position, typeface style and color.\n\nWriting: flowing natural language in two to four paragraphs, ordered by space or by the viewer's eye. No tag lists, no quality words such as \"masterpiece\" or \"8k\". Every sentence must add new visible information. Aim for 220 to 320 words; never repeat size, ratio or canvas information."
+      },
+      "_meta": {
+        "title": "Rules of the prompt generator"
+      }
+    },
+    "22": {
+      "class_type": "CLIPLoader",
+      "inputs": {
+        "clip_name": "Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors",
+        "type": "minimax",
+        "device": "default"
+      },
+      "_meta": {
+        "title": "Prompt generator: Qwen3-VL 8B abliterated"
+      }
+    },
+    "23": {
+      "class_type": "TextGenerateV2",
+      "inputs": {
+        "clip": [
+          "22",
+          0
+        ],
+        "prompt": [
+          "20",
+          0
+        ],
+        "system_prompt": [
+          "21",
+          0
+        ],
+        "max_length": 1024,
+        "sampling_mode": "on",
+        "sampling_mode.temperature": 0.6,
+        "sampling_mode.top_k": 20,
+        "sampling_mode.top_p": 0.9,
+        "sampling_mode.min_p": 0.05,
+        "sampling_mode.repetition_penalty": 1.05,
+        "sampling_mode.presence_penalty": 0.0,
+        "sampling_mode.seed": 0,
+        "thinking": false,
+        "use_default_template": true,
+        "mtp": "auto"
+      },
+      "_meta": {
+        "title": "Prompt generator"
+      }
+    },
+    "24": {
+      "class_type": "ComfySwitchNode",
+      "inputs": {
+        "switch": true,
+        "on_true": [
+          "23",
+          0
+        ],
+        "on_false": [
+          "20",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Use the prompt generator?"
+      }
+    },
+    "25": {
+      "class_type": "PreviewAny",
+      "inputs": {
+        "source": [
+          "24",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Prompt that was used"
+      }
+    },
+    "6": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "2",
+          0
+        ],
+        "text": [
+          "24",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Prompt"
+      }
+    },
+    "7": {
+      "class_type": "CLIPTextEncode",
+      "inputs": {
+        "clip": [
+          "2",
+          0
+        ],
+        "text": ""
+      },
+      "_meta": {
+        "title": "Negative (no effect at CFG 1)"
+      }
+    },
+    "8": {
+      "class_type": "EmptyFlux2LatentImage",
+      "inputs": {
+        "width": 1024,
+        "height": 1536,
+        "batch_size": 1
+      },
+      "_meta": {
+        "title": "Size"
+      }
+    },
+    "9": {
+      "class_type": "KSampler",
+      "inputs": {
+        "model": [
+          "5",
+          0
+        ],
+        "positive": [
+          "6",
+          0
+        ],
+        "negative": [
+          "7",
+          0
+        ],
+        "latent_image": [
+          "8",
+          0
+        ],
+        "seed": 0,
+        "steps": 10,
+        "cfg": 1.0,
+        "sampler_name": "er_sde",
+        "scheduler": "beta",
+        "denoise": 1.0
+      },
+      "_meta": {
+        "title": "Sampling"
+      }
+    },
+    "10": {
+      "class_type": "VAEDecode",
+      "inputs": {
+        "samples": [
+          "9",
+          0
+        ],
+        "vae": [
+          "3",
+          0
+        ]
+      },
+      "_meta": {
+        "title": "Decode"
+      }
+    },
+    "11": {
+      "class_type": "SaveImage",
+      "inputs": {
+        "images": [
+          "10",
+          0
+        ],
+        "filename_prefix": "blockflow/moss-realism"
+      },
+      "_meta": {
+        "title": "Save"
+      }
+    }
+  },
+  "inputs": [
+    {
+      "name": "prompt",
+      "kind": "text",
+      "node": "20",
+      "input": "value",
+      "min": 1,
+      "max": 1
+    }
+  ],
+  "controls": [
+    {
+      "name": "prompt_generator",
+      "type": "select",
+      "label": "Prompt generator",
+      "node": "24",
+      "input": "switch",
+      "options": [
+        "On",
+        "Off"
+      ],
+      "values": [
+        1,
+        0
+      ],
+      "default": "On"
+    },
+    {
+      "name": "prompt_variant",
+      "type": "integer",
+      "label": "Prompt variant",
+      "node": "23",
+      "input": "sampling_mode.seed",
+      "min": 0,
+      "max": 999,
+      "default": 0
+    },
+    {
+      "name": "zip_cuffs",
+      "type": "select",
+      "label": "Zip Cuffs LoRA strength",
+      "node": "4",
+      "input": "strength_model",
+      "options": [
+        "Off",
+        "0.3",
+        "0.4",
+        "0.5",
+        "0.6",
+        "0.7",
+        "0.8",
+        "0.9",
+        "1.0",
+        "1.1",
+        "1.2"
+      ],
+      "values": [
+        0,
+        0.3,
+        0.4,
+        0.5,
+        0.6,
+        0.7,
+        0.8,
+        0.9,
+        1.0,
+        1.1,
+        1.2
+      ],
+      "default": "0.7"
+    },
+    {
+      "name": "width",
+      "type": "integer",
+      "label": "Width",
+      "node": "8",
+      "input": "width",
+      "min": 512,
+      "max": 2048,
+      "default": 1024,
+      "unit": "px"
+    },
+    {
+      "name": "height",
+      "type": "integer",
+      "label": "Height",
+      "node": "8",
+      "input": "height",
+      "min": 512,
+      "max": 2048,
+      "default": 1536,
+      "unit": "px"
+    },
+    {
+      "name": "steps",
+      "type": "integer",
+      "label": "Steps",
+      "node": "9",
+      "input": "steps",
+      "min": 4,
+      "max": 30,
+      "default": 10
+    },
+    {
+      "name": "seed",
+      "type": "seed",
+      "label": "Seed",
+      "node": "9",
+      "input": "seed",
+      "min": 0,
+      "max": 4294967295
+    }
+  ],
+  "output": {
+    "kind": "image",
+    "node": "11"
+  },
+  "stages": {
+    "23": "Writing the prompt",
+    "6": "Reading the prompt",
+    "9": "Sampling",
+    "11": "Saving image"
+  },
+  "models": [
+    {
+      "folder": "diffusion_models",
+      "name": "Realism_StableYogi_Moss_v1.5_INT8.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "name": "qwen3.5_9b_int8_convrot.safetensors"
+    },
+    {
+      "folder": "text_encoders",
+      "name": "Qwen3-VL-8B-Instruct-abliterated_int8_convrot.safetensors"
+    },
+    {
+      "folder": "vae",
+      "name": "flux2-vae.safetensors"
+    },
+    {
+      "folder": "loras",
+      "name": "NC_pla5ticz1pcuff5-moss-base-v0.4.safetensors"
+    }
+  ],
+  "loras": {
+    "node": "5",
+    "max": 4,
+    "strength": {
+      "min": -2,
+      "max": 2,
+      "step": 0.05,
+      "default": 1
+    }
+  }
+}
