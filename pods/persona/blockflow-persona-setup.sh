@@ -2,7 +2,7 @@
 # Prepares a HearmemanAI "One Click ComfyUI - All Image Models" pod for BlockFlow: Krea 2 Turbo, a private
 # persona LoRA, the Qwen3-VL 8B prompt generator and the BlockFlow label "Persona photo series".
 # It runs by itself as part of the start command of a private RunPod template:
-#   bash -c '(curl -fsSL --retry 5 https://raw.githubusercontent.com/PatSchCode/Blockflow-Studio/main/pods/persona/blockflow-persona-setup.sh | bash) & exec env -u R2_ACCESS_KEY_ID -u R2_SECRET_ACCESS_KEY /start_script.sh'
+#   bash -c '(curl -fsSL --retry 5 https://raw.githubusercontent.com/PatSchCode/Blockflow-Studio/${BF_REF:-main}/pods/persona/blockflow-persona-setup.sh | bash) & exec env -u R2_ACCESS_KEY_ID -u R2_SECRET_ACCESS_KEY /start_script.sh'
 # So only this script gets the R2 keys. ComfyUI, which anyone with the pod's address can use, never sees them.
 # Template settings: image hearmeman/comfyui-qwen-template:v19, port 8188/http only (JupyterLab has no sign-in),
 # 80 GB of container disk, no volume, every DOWNLOAD_* and download_* flag false, and these variables:
@@ -14,7 +14,7 @@
 # 48 GB GPU, such as an A40. The pod is ready when the label shows up in BlockFlow; the pod's log says "persona-setup: done".
 # Needs: bash, curl 7.75+, sha256sum, python3 (all on the pod). Platform: RunPod pod (Linux) only.
 # Safe to run again, also when the pod restarts: complete files are kept, the label is replaced.
-# BF_REF picks the branch the label comes from, default main.
+# BF_REF picks the branch the script and the label come from, default main.
 set -euo pipefail
 
 say() { echo "persona-setup: $*"; }
