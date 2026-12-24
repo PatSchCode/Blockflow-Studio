@@ -122,13 +122,15 @@ def _whole(value: Any) -> int | None:
 
 class Reader:
     """Reads messages in the order they arrive. After a reconnect some are
-    missing or late, so a node that was passed never becomes current again."""
+    missing or late, so a node that was passed never becomes current again. In a
+    loop each round makes new nodes for the same nodes of the graph, so nodes are
+    told apart by their own id, not by the node of the graph they stand for."""
 
     def __init__(self, prompt_id: str, stages: Mapping[str, str]) -> None:
         self._prompt_id = prompt_id
         self._stages = stages
         self._passed: set[str] = set()
-        self._node: str | None = None
+        self._node_id: str | None = None
         self._step: Step | None = None
 
     def read(self, message: str | bytes) -> Step | Literal["check_now"] | None:
@@ -150,7 +152,7 @@ class Reader:
             if data.get("node", "") is None:
                 return CHECK_NOW
             node = self._known(data.get("node"), data.get("display_node"))
-            return self._advance(node, None, None) if node else None
+            return self._advance(str(data["node"]), node, None, None) if node else None
         if kind == "progress_state" and isinstance(data.get("nodes"), dict):
             return self._read_nodes(data["nodes"])
         return None
@@ -163,38 +165,38 @@ class Reader:
         return None
 
     def _read_nodes(self, nodes: dict[str, Any]) -> Step | None:
-        current: tuple[str, dict[str, Any]] | None = None
+        current: tuple[str, str, dict[str, Any]] | None = None
         for node_id, info in nodes.items():
             if not isinstance(info, dict):
                 continue
             node = self._known(node_id, info.get("display_node_id"))
             if node is None:
                 continue
-            if info.get("state") == "finished" and node == node_id:
-                self._passed.add(node)
-            elif info.get("state") == "running" and node not in self._passed:
-                current = (node, info)  # the newest one is last
+            if info.get("state") == "finished":
+                self._passed.add(node_id)
+            elif info.get("state") == "running" and node_id not in self._passed:
+                current = (node_id, node, info)  # the newest one is last
         if current is None:
             return None
-        node, info = current
+        node_id, node, info = current
         value, total = _whole(info.get("value")), _whole(info.get("max"))
         if value is None or total is None or total <= 1 or value > total:  # 0 of 1 means "no count"
             value = total = None
-        return self._advance(node, value, total)
+        return self._advance(node_id, node, value, total)
 
-    def _advance(self, node: str, value: int | None, total: int | None) -> Step | None:
-        if node in self._passed:
+    def _advance(self, node_id: str, node: str, value: int | None, total: int | None) -> Step | None:
+        if node_id in self._passed:
             return None
         previous = self._step
-        if node == self._node and previous is not None:
+        if node_id == self._node_id and previous is not None:
             if total is None:
                 return None
             if total == previous.total and previous.value is not None and value is not None \
                     and 1 < value < previous.value:
                 return None  # late; a new pass starts again at 0 or 1
-        elif self._node is not None:
-            self._passed.add(self._node)
-        self._node = node
+        elif self._node_id is not None:
+            self._passed.add(self._node_id)
+        self._node_id = node_id
         step = Step(self._stages[node], value, total)
         self._step = step
         return None if step == previous else step
