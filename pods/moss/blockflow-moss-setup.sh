@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # Prepares a HearmemanAI "One Click ComfyUI - All Image Models" pod for BlockFlow: Realism MOSS,
 # the Zip Cuffs LoRA, the Qwen3-VL 8B prompt generator and the BlockFlow label "MOSS Realism".
-# Template settings: DOWNLOAD_MOSS=true and civitai_token. Run once per new pod in a JupyterLab terminal:
+# Template settings: DOWNLOAD_MOSS=true and civitai_token; 48 GB GPU, at least 80 GB of disk. Run once per new pod in a JupyterLab terminal:
 #   curl -sL https://raw.githubusercontent.com/PatSchCode/Blockflow-Studio/main/pods/moss/blockflow-moss-setup.sh | bash
 # Needs: bash, curl, sha256sum (all on the pod). Platform: RunPod pod (Linux) only.
 # Safe to run again: files that are complete are kept, the label is replaced.
+# Not yet run on a real pod (checked against ComfyUI v0.48.0 with empty model files).
 # BF_REF picks the branch the label comes from, default main.
 set -euo pipefail
 
