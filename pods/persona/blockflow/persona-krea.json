@@ -41,7 +41,7 @@
           "1",
           0
         ],
-        "lora_name": "persona_g4_000001600.safetensors",
+        "lora_name": "persona_g6.safetensors",
         "strength_model": 1.0
       },
       "_meta": {
@@ -1589,7 +1589,7 @@
     },
     {
       "folder": "loras",
-      "name": "persona_g4_000001600.safetensors"
+      "name": "persona_g6.safetensors"
     }
   ],
   "loras": {
