@@ -69,7 +69,7 @@ get() {
 }
 
 # The small, private file first: a wrong key shows at once. The big ones load side by side.
-get loras persona_g4_000001600.safetensors 730dbbff0d2399cf7861073cc5176f18f598fdc08a55b4c6cd65b57105ccee10
+get loras persona_g6.safetensors 91a2180c55393c3798ec1018d28fff6849cb365a5db441b58bb20985d801ff8a
 get vae qwen_image_vae.safetensors a70580f0213e67967ee9c95f05bb400e8fb08307e017a924bf3441223e023d1f
 get diffusion_models krea2_turbo_int8_convrot.safetensors \
   8e4eeda70dd5037ab1ba2bef6b417f9f901e26093117cf397f741fc1fdaaf3f1 & A=$!
